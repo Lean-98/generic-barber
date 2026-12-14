@@ -7,6 +7,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
 import { FechaArPipe } from '../../shared/pipes/fecha-ar.pipe';
 import { PesosPipe } from '../../shared/pipes/pesos.pipe';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
+import { ClienteClub, FidelizacionService, ReglaFidelizacion } from '../../shared/services/fidelizacion.service';
 import { mensajeDeErrorHttp } from '../../shared/utils/error-http.util';
 import { EDAD_MINIMA_PANEL, fechaNacimientoMaxima } from '../../shared/utils/fecha-nacimiento.util';
 
@@ -236,6 +237,25 @@ const LIMITE_PAGINA = 20;
               <span>{{ p.recibePromociones ? 'Sí' : 'No' }}</span>
             </div>
             <div class="flex justify-between py-2 border-b">
+              <span class="text-base-content/60">Club de fidelización</span>
+              <span class="text-right">
+                @if (p.aplicaDescuentoPersonal) {
+                  No participa (es empleado)
+                } @else if (club(); as c) {
+                  @if (c.regla; as r) {
+                    {{ c.cliente?.visitasEnCiclo ?? 0 }} de {{ r.visitasRequeridas }} visitas
+                    @if (c.cliente?.proximaConDescuento) {
+                      <span class="badge badge-primary badge-sm ml-1">Próxima con {{ r.descuentoPorcentaje }}%</span>
+                    }
+                  } @else {
+                    Programa apagado
+                  }
+                } @else {
+                  —
+                }
+              </span>
+            </div>
+            <div class="flex justify-between py-2 border-b">
               <span class="text-base-content/60">Total turnos</span>
               <span class="badge badge-primary">{{ turnosCliente().length }}</span>
             </div>
@@ -399,6 +419,7 @@ const LIMITE_PAGINA = 20;
 })
 export class PersonasComponent implements OnInit, OnDestroy {
   private readonly personasService = inject(PersonasService);
+  private readonly fidelizacionService = inject(FidelizacionService);
   private filtroTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   @ViewChild('crearModal') crearModalRef!: ElementRef<HTMLDialogElement>;
@@ -417,6 +438,7 @@ export class PersonasComponent implements OnInit, OnDestroy {
   personaSeleccionada = signal<Persona | null>(null);
   personaEditando = signal<Persona | null>(null);
   turnosCliente = signal<Turno[]>([]);
+  club = signal<{ regla: ReglaFidelizacion | null; cliente: ClienteClub | null } | null>(null);
   guardando = signal(false);
   eliminando = signal(false);
   creando = signal(false);
@@ -539,6 +561,15 @@ export class PersonasComponent implements OnInit, OnDestroy {
 
   verDetalle(persona: Persona): void {
     this.personaSeleccionada.set(persona);
+    this.turnosCliente.set([]);
+    this.club.set(null);
+    // Si mientras tanto se abrió otra ficha, la respuesta vieja se descarta.
+    const sigueAbierta = () => this.personaSeleccionada()?.idPersona === persona.idPersona;
+    this.personasService.findTurnos(persona.idPersona).subscribe((t) => sigueAbierta() && this.turnosCliente.set(t));
+    this.fidelizacionService.cliente(persona.idPersona).subscribe({
+      next: (c) => sigueAbierta() && this.club.set(c),
+      error: () => this.club.set(null),
+    });
     this.detalleModalRef.nativeElement.showModal();
   }
 

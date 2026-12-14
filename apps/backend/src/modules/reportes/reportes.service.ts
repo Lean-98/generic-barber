@@ -96,11 +96,13 @@ export interface ReporteRentabilidad {
 }
 
 export interface ReporteCumpleanos {
-  /** Cupones de cumpleaños generados (y mandados) en el período. */
+  /** Cupones de cumpleaños generados en el período. */
+  generados: number;
+  /** De esos, a cuántos les salió el mail. */
   enviados: number;
   /** De esos, cuántos se usaron para reservar (turno no cancelado). */
   usados: number;
-  /** usados / enviados, en %; null sin cupones. */
+  /** usados / generados, en %; null sin cupones. */
   porcentajeUso: number | null;
   recordatoriosEnviados: number;
   /** Turnos completados con esos cupones. */
@@ -435,7 +437,8 @@ export class ReportesService {
     }
 
     return {
-      enviados: cupones.length,
+      generados: cupones.length,
+      enviados: cupones.filter((c) => c.mailEnviadoEn).length,
       usados,
       porcentajeUso: cupones.length ? Math.round((usados / cupones.length) * 100) : null,
       recordatoriosEnviados: cupones.filter((c) => c.recordatorioEnviadoEn).length,

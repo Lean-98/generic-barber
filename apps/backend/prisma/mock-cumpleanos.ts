@@ -165,6 +165,7 @@ async function crear(): Promise<void> {
         idPersona,
         anioCumpleanos: cumple.getUTCFullYear(),
         createdAt: horaArAUtc(dia(-creadoHaceDias), 10, 0),
+        mailEnviadoEn: horaArAUtc(dia(-creadoHaceDias), 10, 0),
       },
     });
 

@@ -86,6 +86,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cupones/cupones.component').then((m) => m.CuponesComponent),
       },
       {
+        path: 'fidelizacion',
+        loadComponent: () => import('./features/fidelizacion/fidelizacion.component').then((m) => m.FidelizacionComponent),
+      },
+      {
         path: 'reportes',
         loadComponent: () => import('./features/reportes/reportes.component').then((m) => m.ReportesComponent),
       },

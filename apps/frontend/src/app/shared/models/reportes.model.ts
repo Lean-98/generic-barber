@@ -81,6 +81,7 @@ export interface ReporteRentabilidad {
 }
 
 export interface ReporteCumpleanos {
+  generados: number;
   enviados: number;
   usados: number;
   porcentajeUso: number | null;

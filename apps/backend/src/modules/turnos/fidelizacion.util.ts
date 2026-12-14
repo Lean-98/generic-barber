@@ -43,7 +43,7 @@ export interface ProgresoCliente {
   proximaConDescuento: boolean;
 }
 
-const ESTADOS_PENDIENTES = ['PENDIENTE', 'CONFIRMADO', 'EN_PROCESO'];
+export const ESTADOS_PENDIENTES = ['PENDIENTE', 'CONFIRMADO', 'EN_PROCESO'];
 
 export function reglaFidelizacion(config: ConfigFidelizacion | null | undefined): ReglaFidelizacion | null {
   if (!config?.fidelizacionActiva || !config.fidelizacionVisitasRequeridas || config.fidelizacionDescuentoPorcentaje == null) {

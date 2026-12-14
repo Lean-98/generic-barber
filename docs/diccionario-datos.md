@@ -492,7 +492,10 @@ Modelo Prisma: `Cupon`.
 | origen | origen | String | Sí | PROMO | "PROMO" (creado desde el panel) o "CUMPLEANOS" (automático). |
 | idPersona | id_persona | Int | No |  | FK → personas.idPersona, Cupón personal: solo lo puede usar esta persona (el de cumpleaños). |
 | anioCumpleanos | anio_cumpleanos | Int | No |  | Año del cumpleaños al que corresponde: uno por persona y por año. |
+| mailEnviadoEn | mail_enviado_en | DateTime | No |  | Cuándo salió el mail con el cupón de cumpleaños (aceptado por Resend). Si está vacío, el proceso diario lo reintenta. |
+| mailFalloEn | mail_fallo_en | DateTime | No |  | Último intento fallido de ese mail; se vacía cuando sale. |
 | recordatorioEnviadoEn | recordatorio_enviado_en | DateTime | No |  | Cuándo se mandó el recordatorio de que el cupón vence (uno solo por cupón). |
+| recordatorioFalloEn | recordatorio_fallo_en | DateTime | No |  | Último intento fallido del recordatorio; se vacía cuando sale. |
 
 **Relaciones:** `turnos` → turnos (muchos) · `persona` → personas (uno, opcional)
 

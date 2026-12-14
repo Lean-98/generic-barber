@@ -31,6 +31,11 @@ export class CumpleanosService {
     return this.http.get<CumpleanosProximo[]>(`${this.apiUrl}/cumpleanos/proximos`, { params: { dias: String(dias) } });
   }
 
+  /** Vuelve a mandar el mail del cupón; devuelve cuál salió. */
+  reenviarMail(idCupon: number): Observable<{ tipo: 'regalo' | 'recordatorio' }> {
+    return this.http.post<{ tipo: 'regalo' | 'recordatorio' }>(`${this.apiUrl}/cumpleanos/cupones/${idCupon}/reenviar`, {});
+  }
+
   getPreferencia(token: string): Observable<PreferenciaPromociones> {
     return this.http.get<PreferenciaPromociones>(`${this.apiUrl}/promociones/preferencia`, { params: { token } });
   }
