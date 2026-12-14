@@ -89,6 +89,42 @@ describe('CumpleanosService', () => {
     expect(mail.sendCuponCumpleanos).not.toHaveBeenCalled();
   });
 
+  describe('enviarCuponSiCumpleHoy', () => {
+    const cumpleHoy = { ...persona, fechaNacimiento: new Date('1990-11-10T00:00:00.000Z') } as any;
+
+    it('should send the cupón right away when the cumple is today', async () => {
+      await service.enviarCuponSiCumpleHoy(cumpleHoy);
+      expect(mail.sendCuponCumpleanos).toHaveBeenCalledWith('juan@test.com', expect.objectContaining({ fechaCumple: '10/11', hasta: '13/11' }));
+    });
+
+    it('should not send it twice', async () => {
+      prisma.cupon.findUnique.mockResolvedValue({ idCupon: 9 });
+      await service.enviarCuponSiCumpleHoy(cumpleHoy);
+      expect(mail.sendCuponCumpleanos).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the cumple is another day', persona],
+      ['promos were declined', { ...cumpleHoy, recibePromociones: false }],
+      ['is an empleado', { ...cumpleHoy, aplicaDescuentoPersonal: true }],
+      ['has no cumpleaños loaded', { ...cumpleHoy, fechaNacimiento: null }],
+    ])('should do nothing when %s', async (_caso, p) => {
+      await service.enviarCuponSiCumpleHoy(p as any);
+      expect(prisma.cupon.create).not.toHaveBeenCalled();
+    });
+
+    it('should do nothing when the beneficio is off', async () => {
+      prisma.configuracionNegocio.findUnique.mockResolvedValue({ ...configNegocio, cumpleActivo: false });
+      await service.enviarCuponSiCumpleHoy(cumpleHoy);
+      expect(prisma.cupon.create).not.toHaveBeenCalled();
+    });
+
+    it('should never throw (the turno is already booked)', async () => {
+      prisma.configuracionNegocio.findUnique.mockRejectedValue(new Error('db'));
+      await expect(service.enviarCuponSiCumpleHoy(cumpleHoy)).resolves.toBeUndefined();
+    });
+  });
+
   it('should list the cumpleaños of the next days with their cupón', async () => {
     prisma.persona.findMany.mockResolvedValue([
       { ...persona, cupones: [{ anioCumpleanos: 2026, codigo: 'CUMPLE-JUAN-AB12', descuentoPorcentaje: '20', vigenteHasta: new Date('2026-11-17T02:59:59.999Z'), turnos: [] }] },

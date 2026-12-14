@@ -11,6 +11,9 @@ import { horaArAUtc, inicioDiaAr, finDiaAr, diaCalendarioAr } from '../../common
 import { PaginatedResult, paginar } from '../../common/interfaces/paginated-result.interface';
 import { urlCancelacion, verificarTokenCancelacion } from './cancelacion-token.util';
 import { CuponesService } from '../cupones/cupones.service';
+import { CumpleanosService } from '../cumpleanos/cumpleanos.service';
+import { normalizarEmail } from '../../common/decorators/normalizar-texto.decorator';
+import { EDAD_MINIMA_RESERVA_ONLINE, parsearFechaNacimiento } from '../../common/utils/fecha-nacimiento.util';
 import { contarVisitasCompletadas, progresoDeCliente, progresoDeTurno, ProgresoCliente } from './fidelizacion.util';
 
 interface HorarioDiaConfig {
@@ -57,6 +60,7 @@ export class TurnosService {
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
     private readonly cuponesService: CuponesService,
+    private readonly cumpleanosService: CumpleanosService,
   ) {}
 
   /**
@@ -740,7 +744,7 @@ export class TurnosService {
     email: string,
   ): Promise<{ existe: boolean; nombre?: string; faltaFechaNacimiento?: boolean; fidelizacion?: ProgresoCliente | null }> {
     const persona = await this.prisma.persona.findUnique({
-      where: { mail: email },
+      where: { mail: normalizarEmail(email) },
       select: { idPersona: true, nombre: true, fechaNacimiento: true, aplicaDescuentoPersonal: true },
     });
     if (!persona) return { existe: false };
@@ -770,7 +774,7 @@ export class TurnosService {
     if (new Date(data.fechaHoraInicio) < this.primerInicioReservable(config?.reservaAnticipacionMinutos)) {
       throw new BadRequestException('Ese horario ya pasó o no llega a la anticipación mínima para reservar online. Elegí otro horario.');
     }
-    const fechaNacimiento = this.parsearFechaNacimiento(data.fechaNacimiento);
+    const fechaNacimiento = data.fechaNacimiento ? parsearFechaNacimiento(data.fechaNacimiento, EDAD_MINIMA_RESERVA_ONLINE) : null;
     // Vigencia y cupo antes de crear la persona; "ya lo usaste" se vuelve a
     // chequear adentro de la transacción del turno.
     const cupon = data.codigoCupon?.trim() ? await this.cuponesService.buscarAplicable(data.codigoCupon) : undefined;
@@ -834,17 +838,11 @@ export class TurnosService {
     // desde el panel los carga el mismo dueño.
     await this.avisarNuevaReservaAlNegocio(turno, clienteNuevo, config, turno.idCupon ? cupon : undefined);
 
-    return turno;
-  }
+    // 5. Si hoy es su cumple, el cupón sale ya: el proceso diario puede haber
+    // corrido antes de que se registrara, y mañana el cumple ya pasó.
+    await this.cumpleanosService.enviarCuponSiCumpleHoy(persona);
 
-  /** AAAA-MM-DD → Date (UTC, columna DATE). Rechaza fechas inexistentes, futuras o anteriores a 1900. */
-  private parsearFechaNacimiento(valor: string | undefined): Date | null {
-    if (!valor) return null;
-    const fecha = new Date(`${valor}T00:00:00.000Z`);
-    if (isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== valor || valor < '1900-01-01' || fecha.getTime() > Date.now()) {
-      throw new BadRequestException('La fecha de cumpleaños no es válida');
-    }
-    return fecha;
+    return turno;
   }
 
   /** Best-effort: si el mail falla, el turno ya quedó reservado y solo se loguea. */

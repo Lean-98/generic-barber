@@ -2,19 +2,23 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsOptional, IsEmail, IsDateString, IsDate, IsNotEmpty, IsBoolean } from 'class-validator';
 import { Type } from 'class-transformer';
 import { IsTelefono } from '../../../common/decorators/is-telefono.decorator';
+import { NormalizarEmail, Recortar } from '../../../common/decorators/normalizar-texto.decorator';
 
 export class CreatePersonaDto {
   @ApiProperty({ description: 'Nombre del cliente', example: 'Juan' })
+  @Recortar()
   @IsString()
   @IsNotEmpty()
   nombre: string;
 
   @ApiProperty({ description: 'Apellido del cliente', example: 'Pérez' })
+  @Recortar()
   @IsString()
   @IsNotEmpty()
   apellido: string;
 
   @ApiPropertyOptional({ description: 'Email del cliente', example: 'juan@example.com' })
+  @NormalizarEmail()
   @IsEmail()
   @IsOptional()
   mail?: string;

@@ -7,5 +7,6 @@ import { CumpleanosService } from './cumpleanos.service';
   imports: [MailModule],
   controllers: [CumpleanosController],
   providers: [CumpleanosService],
+  exports: [CumpleanosService],
 })
 export class CumpleanosModule {}
