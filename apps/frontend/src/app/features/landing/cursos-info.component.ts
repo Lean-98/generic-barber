@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DatePipe } from '@angular/common';
+import { FechaArPipe } from '../../shared/pipes/fecha-ar.pipe';
 import { ConfiguracionService } from '../../shared/services/configuracion.service';
 import { ConfiguracionNegocio } from '../../shared/models/configuracion.model';
 import { CursosService } from '../../shared/services/cursos.service';
@@ -14,7 +14,7 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
 @Component({
   selector: 'app-cursos-info',
   standalone: true,
-  imports: [RouterLink, IconComponent, BrandMarkComponent, PesosPipe, DatePipe],
+  imports: [RouterLink, IconComponent, BrandMarkComponent, PesosPipe, FechaArPipe],
   template: `
     <div class="min-h-screen bg-base-100 text-base-content">
       <header class="navbar sticky top-0 z-40 bg-neutral px-4 text-neutral-content sm:px-6">
@@ -55,11 +55,13 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
             @for (curso of cursos(); track curso.idCurso) {
               <div class="card overflow-hidden bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl">
                 @if (curso.urlImagen) {
-                  <figure class="aspect-video overflow-hidden bg-base-200">
-                    <img [src]="curso.urlImagen" [alt]="curso.nombre" class="h-full w-full object-cover" loading="lazy" />
-                  </figure>
+                  <!-- Entera, sin recortes: suelen ser flyers con texto. Al tocarla se abre en grande. -->
+                  <a [href]="curso.urlImagen" target="_blank" rel="noopener" class="relative block aspect-[4/5] overflow-hidden bg-base-200" [attr.aria-label]="'Ver en grande la imagen de ' + curso.nombre">
+                    <img [src]="curso.urlImagen" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-xl" loading="lazy" />
+                    <img [src]="curso.urlImagen" [alt]="curso.nombre" class="relative h-full w-full object-contain" loading="lazy" />
+                  </a>
                 } @else {
-                  <figure class="flex aspect-video items-center justify-center bg-base-200 text-base-content/30">
+                  <figure class="flex aspect-[4/5] items-center justify-center bg-base-200 text-base-content/30">
                     <app-icon name="book-open" [size]="40" />
                   </figure>
                 }
@@ -94,17 +96,17 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
                     @if (curso.fechaInicio && curso.fechaFin) {
                       <span class="flex w-full items-center gap-1.5">
                         <app-icon name="calendar" [size]="13" />
-                        {{ curso.fechaInicio | date: 'd MMM' }} al {{ curso.fechaFin | date: 'd MMM' }}
+                        {{ curso.fechaInicio | fechaAr: 'diaMes' : true }} al {{ curso.fechaFin | fechaAr: 'diaMes' : true }}
                       </span>
                     } @else if (curso.fechaInicio) {
                       <span class="flex w-full items-center gap-1.5">
                         <app-icon name="calendar" [size]="13" />
-                        Inicio: {{ curso.fechaInicio | date: 'd MMM' }}
+                        Inicio: {{ curso.fechaInicio | fechaAr: 'diaMes' : true }}
                       </span>
                     } @else if (curso.fechaFin) {
                       <span class="flex w-full items-center gap-1.5">
                         <app-icon name="calendar" [size]="13" />
-                        Hasta: {{ curso.fechaFin | date: 'd MMM' }}
+                        Hasta: {{ curso.fechaFin | fechaAr: 'diaMes' : true }}
                       </span>
                     }
                     @if (curso.duracion || curso.diaCursada?.length || curso.horario) {
@@ -129,17 +131,17 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
                     @if (curso.inscripcionInicio && curso.inscripcionHasta) {
                       <span class="flex w-full items-center gap-1.5 font-medium text-primary">
                         <app-icon name="alert-circle" [size]="13" />
-                        Inscripción del {{ curso.inscripcionInicio | date: 'd MMM' }} al {{ curso.inscripcionHasta | date: 'd MMM' }}
+                        Inscripción del {{ curso.inscripcionInicio | fechaAr: 'diaMes' : true }} al {{ curso.inscripcionHasta | fechaAr: 'diaMes' : true }}
                       </span>
                     } @else if (curso.inscripcionHasta) {
                       <span class="flex w-full items-center gap-1.5 font-medium text-primary">
                         <app-icon name="alert-circle" [size]="13" />
-                        Inscribite antes del {{ curso.inscripcionHasta | date: 'd MMM' }}
+                        Inscribite antes del {{ curso.inscripcionHasta | fechaAr: 'diaMes' : true }}
                       </span>
                     } @else if (curso.inscripcionInicio) {
                       <span class="flex w-full items-center gap-1.5 font-medium text-primary">
                         <app-icon name="alert-circle" [size]="13" />
-                        Inscripción abierta desde el {{ curso.inscripcionInicio | date: 'd MMM' }}
+                        Inscripción abierta desde el {{ curso.inscripcionInicio | fechaAr: 'diaMes' : true }}
                       </span>
                     }
                   </div>

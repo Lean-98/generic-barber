@@ -173,6 +173,7 @@ import { textoBeneficioCumple } from '../../shared/utils/fidelizacion.util';
               <div class="form-control">
                 <label class="label"><span class="label-text">URL de imagen de portada</span></label>
                 <input type="text" class="input input-bordered w-full" [(ngModel)]="heroImageUrl" name="heroImageUrl" placeholder="https://res.cloudinary.com/.../portada.jpg" />
+                <label class="label"><span class="label-text-alt whitespace-normal text-base-content/60">Horizontal, 1920 × 640 px. Se ve entera en la página principal; en el celular se achica, así que si lleva texto, que sea grande y deje libre la esquina de arriba a la derecha (ahí va el botón "Ver fotos").</span></label>
                 <label class="label"><span class="label-text-alt text-base-content/60">Dejar vacío para usar un fondo con tus colores de marca.</span></label>
               </div>
               <div class="form-control">
@@ -232,7 +233,7 @@ import { textoBeneficioCumple } from '../../shared/utils/fidelizacion.util';
           <div class="card bg-base-100 shadow-sm">
             <div class="card-body space-y-4">
               <h2 class="card-title text-lg">Galería de fotos</h2>
-              <p class="text-sm text-base-content/60">Cortes, local, equipo — lo que quieras mostrar en la landing.</p>
+              <p class="text-sm text-base-content/60">Cortes, local, equipo — lo que quieras mostrar en la landing. Horizontales, 1600 × 900 px: lo que sobre de esa proporción se recorta.</p>
               <div class="space-y-2">
                 @for (foto of galeria; track $index; let i = $index) {
                   <div class="flex items-center gap-2">
@@ -355,7 +356,7 @@ import { textoBeneficioCumple } from '../../shared/utils/fidelizacion.util';
               </div>
               <div class="form-control">
                 <label class="label"><span class="label-text">Imagen de la tarjeta</span></label>
-                <app-image-upload [folder]="'club'" [(url)]="clubImagenUrl" />
+                <app-image-upload [folder]="'club'" medidas="Horizontal, 1200 × 750 px (proporción de tarjeta). Se muestra entera." [(url)]="clubImagenUrl" />
               </div>
               <div class="grid gap-4 md:grid-cols-2">
                 @for (beneficio of bloquesClub; track beneficio.clave) {

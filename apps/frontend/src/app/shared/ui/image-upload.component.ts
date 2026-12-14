@@ -43,6 +43,9 @@ import { IconComponent } from './icon.component';
           </label>
         </div>
       </div>
+      @if (medidas()) {
+        <p class="text-xs text-base-content/60">{{ medidas() }}</p>
+      }
       @if (error()) {
         <p class="text-xs text-error">{{ error() }}</p>
       }
@@ -53,6 +56,8 @@ export class ImageUploadComponent {
   private readonly cloudinaryService = inject(CloudinaryService);
 
   folder = input.required<string>();
+  /** Medidas recomendadas, para mostrarlas debajo del campo. */
+  medidas = input('');
   url = model<string | undefined>('');
 
   subiendo = signal(false);

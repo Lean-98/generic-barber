@@ -39,10 +39,12 @@ const ICONO_POR_CLAVE: Record<ClaveBloqueSobreNosotros, string> = {
 
       <section
         class="relative overflow-hidden bg-neutral py-16 text-neutral-content sm:py-24"
-        [style.background-image]="config().heroImageUrl ? 'url(' + config().heroImageUrl + ')' : null"
-        style="background-size: cover; background-position: center;"
       >
-        <div class="absolute inset-0 bg-neutral/80"></div>
+        @if (config().heroImageUrl; as portada) {
+          <!-- Desenfocada: si la portada tiene texto, no compite con el título. -->
+          <img [src]="portada" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-125 object-cover blur-3xl" />
+        }
+        <div class="absolute inset-0 bg-neutral/70"></div>
         <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-primary/10 via-transparent to-transparent"></div>
         <div class="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
           <h1 class="font-display text-4xl font-semibold sm:text-5xl">Nosotros</h1>
