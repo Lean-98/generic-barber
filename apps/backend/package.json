@@ -27,6 +27,7 @@
     "docs:diccionario": "ts-node scripts/generar-diccionario-datos.ts",
     "prisma:seed": "ts-node prisma/seed.ts",
     "mock:cumple": "ts-node prisma/mock-cumpleanos.ts",
+    "prueba:circuito": "ts-node prisma/prueba-circuito.ts",
     "db:seed": "npx prisma db seed",
     "db:up": "docker-compose up -d",
     "db:down": "docker-compose down",

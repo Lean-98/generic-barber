@@ -576,6 +576,35 @@ describe('TurnosService', () => {
       });
     });
 
+    describe('when the visita has the club descuento', () => {
+      const conClub = (completadas: number, porcentajeClub = '50', cuentaParaFidelizacion = true) => {
+        prismaMock.configuracionNegocio.findUnique.mockResolvedValue({
+          ...mockConfigConHorarios, fidelizacionActiva: true, fidelizacionVisitasRequeridas: 5, fidelizacionDescuentoPorcentaje: porcentajeClub, fidelizacionFechaInicio: null,
+        });
+        prismaMock.servicio.findUnique.mockResolvedValue({ ...mockServicio, cuentaParaFidelizacion });
+        prismaMock.turnoDetalle.count.mockImplementation(({ where }: any) => Promise.resolve(where.turno.estado === 'COMPLETADO' ? completadas : 0));
+        prismaMock.cupon.findUnique.mockResolvedValue(CUPON);
+      };
+      const idCuponDelTurno = () => prismaMock.turno.create.mock.calls[0][0].data.idCupon;
+
+      it('should not spend the cupón', async () => {
+        conClub(4);
+        await reserva();
+        expect(idCuponDelTurno()).toBeNull();
+        expect(prismaMock.turnoDetalle.createMany).toHaveBeenCalledWith({ data: [expect.objectContaining({ descuentoPorcentaje: 0, descuentoMotivo: null })] });
+      });
+
+      it.each([
+        ['it is not the visita N', 3, '50', true],
+        ['the cupón is bigger', 4, '10', true],
+        ['the servicio does not count for the club', 4, '50', false],
+      ])('should use the cupón when %s', async (_caso, completadas, pct, cuenta) => {
+        conClub(completadas, pct, cuenta);
+        await reserva();
+        expect(idCuponDelTurno()).toBe(7);
+      });
+    });
+
     it.each([
       [{ activo: false }, 'no está disponible'],
       [{ vigenteHasta: new Date('2026-06-15T02:59:59.999Z') }, 'ya venció'],
@@ -629,6 +658,27 @@ describe('TurnosService', () => {
         where: { idTurnoDetalle: 3 },
         data: { descuentoPorcentaje: 50, descuentoMotivo: 'FIDELIZACION' },
       });
+    });
+
+    it('should give the cupón back when the club replaced it', async () => {
+      prismaMock.turno.findUnique.mockResolvedValue({ ...turnoEnProceso({ descuentoPorcentaje: '20', descuentoMotivo: 'CUPON' }), idCupon: 7 });
+      prismaMock.turnoDetalle.count.mockResolvedValue(4);
+
+      await service.finalizar(1);
+
+      expect(prismaMock.turno.update).toHaveBeenCalledWith({ where: { idTurno: 1 }, data: { idCupon: null } });
+    });
+
+    it('should not give it back when another servicio still uses it', async () => {
+      const turno = turnoEnProceso({ descuentoPorcentaje: '20', descuentoMotivo: 'CUPON' });
+      const otro = { idTurnoDetalle: 4, servicio: { ...mockServicio, cuentaParaFidelizacion: false }, descuentoPorcentaje: '20', descuentoMotivo: 'CUPON' };
+      prismaMock.turno.findUnique.mockResolvedValue({ ...turno, detalles: [...turno.detalles, otro], idCupon: 7 });
+      prismaMock.turnoDetalle.count.mockResolvedValue(4);
+
+      await service.finalizar(1);
+
+      expect(prismaMock.turnoDetalle.update).toHaveBeenCalledTimes(1);
+      expect(prismaMock.turno.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: { idCupon: null } }));
     });
 
     it('should keep a cupón that is bigger than the club descuento', async () => {

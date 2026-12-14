@@ -79,7 +79,7 @@ describe('ReportesService', () => {
     it('calcula cantidad e ingresos por servicio', async () => {
       prisma.turnoDetalle.findMany = jest.fn().mockResolvedValue([
         { idServicio: 1, cantidad: 2, precioReal: 50, servicio: { nombre: 'Corte' } },
-        { idServicio: 1, cantidad: 1, precioReal: 50, servicio: { nombre: 'Corte' } },
+        { idServicio: 1, cantidad: 1, precioReal: 50, descuentoPorcentaje: '50.00', servicio: { nombre: 'Corte' } },
         { idServicio: 2, cantidad: 1, precioReal: 100, servicio: { nombre: 'Color' } },
       ]);
 
@@ -88,7 +88,7 @@ describe('ReportesService', () => {
       expect(res).toHaveLength(2);
       expect(res[0].nombre).toBe('Corte');
       expect(res[0].cantidad).toBe(3);
-      expect(res[0].ingresos).toBe(150);
+      expect(res[0].ingresos).toBe(125); // el segundo, con 50% de descuento
     });
   });
 
@@ -103,7 +103,7 @@ describe('ReportesService', () => {
         {
           idPersona: 1,
           persona: { nombre: 'Juan', apellido: 'Pérez' },
-          detalles: [{ precioReal: 100, cantidad: 2 }],
+          detalles: [{ precioReal: 100, cantidad: 2, descuentoPorcentaje: '20.00' }],
         },
       ]);
 
@@ -111,7 +111,7 @@ describe('ReportesService', () => {
 
       expect(res).toHaveLength(1);
       expect(res[0].cantidadTurnos).toBe(2);
-      expect(res[0].ingresos).toBe(250);
+      expect(res[0].ingresos).toBe(210); // 50 + 200 con 20% de descuento
     });
   });
 

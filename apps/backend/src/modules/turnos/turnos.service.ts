@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
-import { Cupon, Pago, Prisma, Turno } from '@prisma/client';
+import { ConfiguracionNegocio, Cupon, Pago, Prisma, Turno } from '@prisma/client';
 import { CreateTurnoDto } from './dto/create-turno.dto';
 import { UpdateTurnoDto } from './dto/update-turno.dto';
 import { getTurnoState } from './estados/turno-state.factory';
@@ -648,6 +648,7 @@ export class TurnosService {
     const visitasRequeridas = config.fidelizacionVisitasRequeridas;
     const descuentoPorcentaje = Number(config.fidelizacionDescuentoPorcentaje);
 
+    const reemplazados = new Set<number>();
     for (let i = 0; i < detallesQueCuentan.length; i++) {
       const numeroVisita = visitasPrevias + i + 1;
       // No se acumula con un cupón: queda el mayor de los dos.
@@ -656,7 +657,14 @@ export class TurnosService {
           where: { idTurnoDetalle: detallesQueCuentan[i].idTurnoDetalle },
           data: { descuentoPorcentaje, descuentoMotivo: DESCUENTO_MOTIVO_FIDELIZACION },
         });
+        reemplazados.add(detallesQueCuentan[i].idTurnoDetalle);
       }
+    }
+
+    // Si ningún servicio quedó con el descuento del cupón, no lo usó: se le devuelve.
+    const sigueUsandoCupon = turno.detalles.some((d: any) => d.descuentoMotivo === DESCUENTO_MOTIVO_CUPON && !reemplazados.has(d.idTurnoDetalle));
+    if (turno.idCupon && reemplazados.size > 0 && !sigueUsandoCupon) {
+      await this.prisma.turno.update({ where: { idTurno: turno.idTurno }, data: { idCupon: null } });
     }
   }
 
@@ -832,7 +840,10 @@ export class TurnosService {
       idFormaPagoPreferida: data.idFormaPagoPreferida,
     };
 
-    const turno = await this.create(createDto, { cupon });
+    // Si el club ya cubre toda la reserva con un descuento igual o mayor, el
+    // cupón no le sumaría nada: no se gasta, le queda para otra.
+    const guardarCupon = !!cupon && (await this.clubReemplazaAlCupon(persona, data, Number(cupon.descuentoPorcentaje), config));
+    const turno = await this.create(createDto, { cupon: guardarCupon ? undefined : cupon });
 
     // 4. Aviso al negocio. Solo acá y no en create(): los turnos cargados
     // desde el panel los carga el mismo dueño.
@@ -843,6 +854,29 @@ export class TurnosService {
     await this.cumpleanosService.enviarCuponSiCumpleHoy(persona);
 
     return turno;
+  }
+
+  /**
+   * Solo con un servicio: el club descuenta una visita, así que si hay otros
+   * servicios el cupón todavía sirve para esos.
+   */
+  private async clubReemplazaAlCupon(
+    persona: { idPersona: number; aplicaDescuentoPersonal: boolean },
+    reserva: { fechaHoraInicio: string; servicios: { idServicio: number }[] },
+    cuponPorcentaje: number,
+    config: ConfiguracionNegocio | null,
+  ): Promise<boolean> {
+    if (reserva.servicios.length !== 1) return false;
+    const servicio = await this.prisma.servicio.findUnique({ where: { idServicio: reserva.servicios[0].idServicio } });
+    if (!servicio?.cuentaParaFidelizacion) return false;
+    const progreso = await progresoDeTurno(this.prisma, config, {
+      idTurno: 0, // todavía no existe: no hay ninguno que excluir
+      idPersona: persona.idPersona,
+      fechaHoraInicio: new Date(reserva.fechaHoraInicio),
+      aplicaDescuentoPersonal: persona.aplicaDescuentoPersonal,
+      serviciosQueSuman: 1,
+    });
+    return !!progreso?.conDescuento && progreso.descuentoPorcentaje >= cuponPorcentaje;
   }
 
   /** Best-effort: si el mail falla, el turno ya quedó reservado y solo se loguea. */

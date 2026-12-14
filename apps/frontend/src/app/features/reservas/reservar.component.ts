@@ -61,7 +61,7 @@ import { reglaClub } from '../../shared/utils/fidelizacion.util';
                   (click)="toggleServicio(servicio)"
                 >
                   <div class="card-body p-4">
-                    <div class="flex items-start justify-between">
+                    <div class="flex items-start justify-between gap-3">
                       <div>
                         <p class="font-semibold">{{ servicio.nombre }}</p>
                         <p class="text-sm text-base-content/60 flex items-center gap-1">
@@ -75,7 +75,15 @@ import { reglaClub } from '../../shared/utils/fidelizacion.util';
                           </span>
                         }
                       </div>
-                      <p class="tabular-nums font-semibold text-primary">{{ servicio.precio | pesos }}</p>
+                      @if (descuentoDe(servicio.idServicio); as d) {
+                        <p class="tabular-nums text-right font-semibold text-primary">
+                          <span class="block text-sm font-normal text-base-content/60 line-through">{{ servicio.precio | pesos }}</span>
+                          {{ +servicio.precio * (1 - d.porcentaje / 100) | pesos }}
+                          <span class="block text-xs font-normal text-base-content/60">{{ d.porcentaje }}% {{ d.esClub ? 'del club' : 'del cupón' }}</span>
+                        </p>
+                      } @else {
+                        <p class="tabular-nums font-semibold text-primary">{{ servicio.precio | pesos }}</p>
+                      }
                     </div>
                     @if (servicioSeleccionado(servicio.idServicio)) {
                       <div class="mt-4 flex items-center gap-2">
@@ -102,9 +110,9 @@ import { reglaClub } from '../../shared/utils/fidelizacion.util';
                 <span class="text-sm text-base-content/70">Duración total: <strong>{{ duracionTotal() }} min</strong></span>
                 <span class="font-display tabular-nums text-lg font-semibold">
                   Total:
-                  @if (cuponAplicado(); as c) {
+                  @if (totalConDescuento() < totalPrecio()) {
                     <span class="text-sm font-normal text-base-content/50 line-through">{{ totalPrecio() | pesos }}</span>
-                    {{ totalConCupon() | pesos }}
+                    {{ totalConDescuento() | pesos }}
                   } @else {
                     {{ totalPrecio() | pesos }}
                   }
@@ -328,12 +336,20 @@ import { reglaClub } from '../../shared/utils/fidelizacion.util';
                 <label class="label">
                   <span class="label-text font-medium">¿Tenés un cupón de descuento?</span>
                 </label>
-                @if (cuponAplicado(); as c) {
+                @if (cuponAplicado() && clubCubreTodo()) {
+                  <div class="alert alert-info py-3">
+                    <app-icon name="star" [size]="18" />
+                    <span>
+                      Esta visita ya tiene <strong>{{ clienteExistente()!.fidelizacion!.descuentoPorcentaje }}% por el club</strong>: pagás <strong>{{ totalConDescuento() | pesos }}</strong>.
+                      Tu cupón <strong class="font-mono">{{ cuponAplicado()!.codigo }}</strong> no se gasta: podés usarlo en otra reserva hasta el {{ cuponAplicado()!.hasta }}.
+                    </span>
+                  </div>
+                } @else if (cuponAplicado(); as c) {
                   <div class="alert alert-success py-3">
                     <app-icon name="tag" [size]="18" />
                     <span>
                       Cupón <strong class="font-mono">{{ c.codigo }}</strong> aplicado: {{ c.descuentoPorcentaje }}% de descuento.
-                      Total con descuento: <strong>{{ totalConCupon() | pesos }}</strong>.
+                      Total con descuento: <strong>{{ totalConDescuento() | pesos }}</strong>.
                     </span>
                     <button type="button" class="btn btn-ghost btn-xs" (click)="quitarCupon()">Quitar</button>
                   </div>
@@ -444,7 +460,8 @@ export class ReservarComponent implements OnInit {
 
   // Cupón de descuento
   cuponCodigo = signal('');
-  cuponAplicado = signal<{ codigo: string; descuentoPorcentaje: number } | null>(null);
+  /** hasta: DD/MM. */
+  cuponAplicado = signal<{ codigo: string; descuentoPorcentaje: number; hasta: string } | null>(null);
   cuponError = signal('');
   validandoCupon = signal(false);
   private readonly brandingService = inject(BrandingService);
@@ -517,7 +534,7 @@ export class ReservarComponent implements OnInit {
       next: (res) => {
         this.validandoCupon.set(false);
         if (res.valido) {
-          this.cuponAplicado.set({ codigo: res.codigo, descuentoPorcentaje: res.descuentoPorcentaje });
+          this.cuponAplicado.set({ codigo: res.codigo, descuentoPorcentaje: res.descuentoPorcentaje, hasta: res.hasta.split('-').reverse().slice(0, 2).join('/') });
         } else {
           this.cuponAplicado.set(null);
           this.cuponError.set(res.mensaje);
@@ -536,9 +553,36 @@ export class ReservarComponent implements OnInit {
     this.cuponError.set('');
   }
 
-  totalConCupon(): number {
-    const c = this.cuponAplicado();
-    return c ? this.totalPrecio() * (1 - c.descuentoPorcentaje / 100) : this.totalPrecio();
+  /**
+   * Descuento de un servicio elegido: el del club si es la visita que
+   * corresponde, o el del cupón. No se suman, queda el mayor. Misma cuenta que
+   * el backend (aplicarDescuentoFidelizacion), que es el que decide.
+   */
+  descuentoDe(idServicio: number): { porcentaje: number; esClub: boolean } | null {
+    const elegidos = this.serviciosSeleccionados();
+    const servicio = elegidos.find((s) => s.idServicio === idServicio);
+    if (!servicio) return null;
+
+    const cupon = this.cuponAplicado()?.descuentoPorcentaje ?? 0;
+    const club = this.clienteExistente()?.fidelizacion;
+    if (club && servicio.cuentaParaFidelizacion && club.descuentoPorcentaje >= cupon) {
+      const visita = club.visitasEnCiclo + elegidos.filter((s) => s.cuentaParaFidelizacion).indexOf(servicio) + 1;
+      if (visita % club.visitasRequeridas === 0) return { porcentaje: club.descuentoPorcentaje, esClub: true };
+    }
+    return cupon > 0 ? { porcentaje: cupon, esClub: false } : null;
+  }
+
+  /** Todo lo elegido ya tiene el descuento del club: el cupón no suma nada y el backend no lo gasta. */
+  clubCubreTodo(): boolean {
+    const elegidos = this.serviciosSeleccionados();
+    return elegidos.length === 1 && !!this.descuentoDe(elegidos[0].idServicio)?.esClub;
+  }
+
+  totalConDescuento(): number {
+    return this.serviciosSeleccionados().reduce(
+      (total, s) => total + Number(s.precio) * (this.cantidades()[s.idServicio] || 1) * (1 - (this.descuentoDe(s.idServicio)?.porcentaje ?? 0) / 100),
+      0,
+    );
   }
 
   toggleServicio(servicio: Servicio): void {

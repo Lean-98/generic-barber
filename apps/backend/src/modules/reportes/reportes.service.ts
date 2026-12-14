@@ -120,6 +120,11 @@ const MS_DIA = 24 * 60 * 60 * 1000;
 
 const redondear = (n: number) => Math.round(n * 100) / 100;
 
+/** Lo que se cobra por un servicio de un turno, con su descuento (club, personal o cupón). */
+function importeConDescuento(d: { precioReal: unknown; cantidad: number; descuentoPorcentaje: unknown }): number {
+  return Number(d.precioReal) * d.cantidad * (1 - Number(d.descuentoPorcentaje ?? 0) / 100);
+}
+
 @Injectable()
 export class ReportesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -222,11 +227,12 @@ export class ReportesService {
         ingresos: 0,
       };
       actual.cantidad += d.cantidad;
-      actual.ingresos += Number(d.precioReal) * d.cantidad;
+      actual.ingresos += importeConDescuento(d);
       map.set(d.idServicio, actual);
     }
 
     return Array.from(map.values())
+      .map((r) => ({ ...r, ingresos: redondear(r.ingresos) }))
       .sort((a, b) => b.cantidad - a.cantidad)
       .slice(0, cantidad);
   }
@@ -256,11 +262,12 @@ export class ReportesService {
         ingresos: 0,
       };
       actual.cantidadTurnos += 1;
-      actual.ingresos += t.detalles.reduce((sum, d) => sum + Number(d.precioReal) * d.cantidad, 0);
+      actual.ingresos += t.detalles.reduce((sum, d) => sum + importeConDescuento(d), 0);
       map.set(t.idPersona, actual);
     }
 
     return Array.from(map.values())
+      .map((r) => ({ ...r, ingresos: redondear(r.ingresos) }))
       .sort((a, b) => b.ingresos - a.ingresos)
       .slice(0, cantidad);
   }

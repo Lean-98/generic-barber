@@ -11,6 +11,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
 import { FechaArPipe } from '../../shared/pipes/fecha-ar.pipe';
 import { PesosPipe } from '../../shared/pipes/pesos.pipe';
 import { fechaLocal } from '../../shared/utils/fecha-local.util';
+import { importeDetalle, importeTurno } from '../../shared/utils/importe.util';
 import { mensajeDeErrorHttp } from '../../shared/utils/error-http.util';
 
 @Component({
@@ -539,14 +540,11 @@ export class CajaComponent implements OnInit, OnDestroy {
   }
 
   totalTurno(turno: Turno): number {
-    return (turno.detalles || []).reduce((total, d) => {
-      const descuento = Number(d.descuentoPorcentaje ?? 0);
-      return total + Number(d.precioReal) * d.cantidad * (1 - descuento / 100);
-    }, 0);
+    return importeTurno(turno);
   }
 
   montoFinalDetalle(detalle: { precioReal: number; cantidad: number; descuentoPorcentaje: number }): number {
-    return Number(detalle.precioReal) * detalle.cantidad * (1 - Number(detalle.descuentoPorcentaje ?? 0) / 100);
+    return importeDetalle(detalle);
   }
 
   motivoDescuento(motivo?: string | null): string {

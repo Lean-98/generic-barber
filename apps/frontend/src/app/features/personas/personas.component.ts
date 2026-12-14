@@ -8,6 +8,7 @@ import { FechaArPipe } from '../../shared/pipes/fecha-ar.pipe';
 import { PesosPipe } from '../../shared/pipes/pesos.pipe';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { ClienteClub, FidelizacionService, ReglaFidelizacion } from '../../shared/services/fidelizacion.service';
+import { importeTurno } from '../../shared/utils/importe.util';
 import { mensajeDeErrorHttp } from '../../shared/utils/error-http.util';
 import { EDAD_MINIMA_PANEL, fechaNacimientoMaxima } from '../../shared/utils/fecha-nacimiento.util';
 
@@ -665,7 +666,7 @@ export class PersonasComponent implements OnInit, OnDestroy {
   }
 
   totalTurno(turno: Turno): number {
-    return (turno.detalles || []).reduce((total, d) => total + Number(d.precioReal) * d.cantidad, 0);
+    return importeTurno(turno);
   }
 
   getEstadoClasses(estado: string): string {

@@ -14,6 +14,7 @@ import { PesosPipe } from '../../shared/pipes/pesos.pipe';
 import { fechaLocal } from '../../shared/utils/fecha-local.util';
 import { BrandingService } from '../../core/services/branding.service';
 import { CumpleanosService, CumpleanosProximo } from '../../shared/services/cumpleanos.service';
+import { importeTurno } from '../../shared/utils/importe.util';
 import { whatsappDeTelefono } from '../../shared/utils/whatsapp.util';
 
 @Component({
@@ -377,10 +378,7 @@ export class DashboardComponent implements OnInit {
   ingresosHoy = computed(() => {
     return this.turnosHoy()
       .filter((t) => t.estado === 'COMPLETADO')
-      .reduce((total, turno) => {
-        const detalles = turno.detalles || [];
-        return total + detalles.reduce((sub, d) => sub + Number(d.precioReal) * d.cantidad, 0);
-      }, 0);
+      .reduce((total, turno) => total + importeTurno(turno), 0);
   });
 
   serviciosPopulares = computed(() => {
