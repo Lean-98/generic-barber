@@ -215,10 +215,11 @@ historia += seccion(
 historia += seccion(
     "10. Productos, stock e imágenes",
     p("En <b>Productos</b>, cada producto puede tener <b>Stock</b> y un número para <b>Avisar con</b> pocas unidades. Si dejás el stock vacío, ese producto no se controla. Las ventas de <b>Caja " + F + " Vender Producto</b> lo descuentan solas; para reponer, editá el producto y cargá la cantidad nueva. Cuando algo llega al mínimo o se agota, aparece un aviso en el Dashboard, y en la tienda de la web se muestra \"Sin stock\"."),
+    p("<b>Cursos:</b> en la web, cada curso tiene su botón <b>Ver detalles</b>, que abre una página con toda la información que cargaste: temario completo, fechas, días y horario, lugar, cupos y requisitos. Esa página tiene su propio link, así que la podés compartir por WhatsApp o Instagram."),
     p("<b>Medidas de las imágenes</b> (en píxeles, ancho × alto):"),
     tabla(["Imagen", "Medida", "Cómo se ve"], [
         ["Portada", "1920 × 640, horizontal", "Entera. Si lleva texto, que sea grande y deje libre la esquina de arriba a la derecha."],
-        ["Curso", "1080 × 1350, vertical", "Entera (como un posteo de Instagram). Al tocarla se abre en grande."],
+        ["Curso", "1080 × 1350, vertical", "Entera (como un posteo de Instagram). Al tocarla se abre el detalle del curso."],
         ["Producto", "1080 × 1080, cuadrada", "Si no es cuadrada, se recortan los bordes."],
         ["Galería", "1600 × 900, horizontal", "Lo que sobre de esa proporción se recorta."],
         ["Tarjeta del club", "1200 × 750, horizontal", "Entera."],

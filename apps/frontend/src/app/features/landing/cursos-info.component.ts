@@ -55,8 +55,8 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
             @for (curso of cursos(); track curso.idCurso) {
               <div class="card overflow-hidden bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl">
                 @if (curso.urlImagen) {
-                  <!-- Entera, sin recortes: suelen ser flyers con texto. Al tocarla se abre en grande. -->
-                  <a [href]="curso.urlImagen" target="_blank" rel="noopener" class="relative block aspect-[4/5] overflow-hidden bg-base-200" [attr.aria-label]="'Ver en grande la imagen de ' + curso.nombre">
+                  <!-- Entera, sin recortes: suelen ser flyers con texto. -->
+                  <a [routerLink]="['/cursos-info', curso.idCurso]" class="relative block aspect-[4/5] overflow-hidden bg-base-200" [attr.aria-label]="'Ver detalles de ' + curso.nombre">
                     <img [src]="curso.urlImagen" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-xl" loading="lazy" />
                     <img [src]="curso.urlImagen" [alt]="curso.nombre" class="relative h-full w-full object-contain" loading="lazy" />
                   </a>
@@ -66,12 +66,12 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
                   </figure>
                 }
                 <div class="card-body">
-                  <h2 class="card-title text-base">{{ curso.nombre }}</h2>
+                  <h2 class="card-title text-base"><a [routerLink]="['/cursos-info', curso.idCurso]" class="hover:text-primary">{{ curso.nombre }}</a></h2>
                   @if (curso.subtitulo) {
-                    <p class="-mt-1 text-sm font-medium text-primary">{{ curso.subtitulo }}</p>
+                    <p class="-mt-1 grow-0 text-sm font-medium text-primary">{{ curso.subtitulo }}</p>
                   }
                   @if (curso.descripcion) {
-                    <p class="line-clamp-3 text-sm text-base-content/60">{{ curso.descripcion }}</p>
+                    <p class="line-clamp-3 grow-0 text-sm text-base-content/60">{{ curso.descripcion }}</p>
                   }
 
                   @if (curso.temario?.length) {
@@ -82,11 +82,14 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
                           <span>{{ item }}</span>
                         </li>
                       }
+                      @if (curso.temario!.length > 5) {
+                        <li class="pl-5 text-base-content/60">y {{ curso.temario!.length - 5 }} más</li>
+                      }
                     </ul>
                   }
 
                   @if (curso.requisitoImportante) {
-                    <div class="mt-2 flex items-start gap-2 rounded-lg bg-warning/10 p-2.5 text-xs text-warning-content">
+                    <div class="mt-2 flex items-start gap-2 rounded-lg bg-warning/10 p-2.5 text-xs text-base-content/80">
                       <app-icon name="alert-circle" [size]="14" className="mt-0.5 shrink-0 text-warning" />
                       <span>{{ curso.requisitoImportante }}</span>
                     </div>
@@ -146,14 +149,17 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
                     }
                   </div>
 
-                  <div class="card-actions mt-2 items-center justify-between">
-                    <span class="text-lg font-semibold text-primary">{{ curso.precio | pesos }}</span>
-                    @if (config().whatsappUrl; as url) {
-                      <a [href]="whatsappHref(url, curso)" target="_blank" rel="noopener" class="btn btn-primary btn-sm gap-2">
-                        <app-icon name="whatsapp" [size]="16" />
-                        Consultar
-                      </a>
-                    }
+                  <div class="mt-auto space-y-3 pt-3">
+                    <span class="block text-lg font-semibold tabular-nums text-primary">{{ curso.precio | pesos }}</span>
+                    <div class="flex flex-wrap gap-2">
+                      <a [routerLink]="['/cursos-info', curso.idCurso]" class="btn btn-primary btn-sm flex-1">Ver detalles</a>
+                      @if (config().whatsappUrl; as url) {
+                        <a [href]="whatsappHref(url, curso)" target="_blank" rel="noopener" class="btn btn-outline btn-sm flex-1 gap-2">
+                          <app-icon name="whatsapp" [size]="16" />
+                          Consultar
+                        </a>
+                      }
+                    </div>
                   </div>
                 </div>
               </div>

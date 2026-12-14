@@ -45,6 +45,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/landing/cursos-info.component').then((m) => m.CursosInfoComponent),
   },
   {
+    path: 'cursos-info/:id',
+    loadComponent: () => import('./features/landing/curso-detalle.component').then((m) => m.CursoDetalleComponent),
+  },
+  {
     path: 'nosotros',
     loadComponent: () => import('./features/landing/nosotros.component').then((m) => m.NosotrosComponent),
   },
