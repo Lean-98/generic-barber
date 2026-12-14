@@ -177,7 +177,7 @@ const LIMITE_PAGINA = 20;
           </div>
           <div class="form-control">
             <label class="label"><span class="label-text">Imagen</span></label>
-            <app-image-upload [folder]="'productos'" [(url)]="nuevaUrlImagen" />
+            <app-image-upload [folder]="'productos'" medidas="Cuadrada, 1080 × 1080 px, con el producto centrado. Si no es cuadrada, se recortan los bordes." [(url)]="nuevaUrlImagen" />
           </div>
           <div class="form-control">
             <label class="label"><span class="label-text">Precio</span></label>
@@ -240,7 +240,7 @@ const LIMITE_PAGINA = 20;
             </div>
             <div class="form-control">
               <label class="label"><span class="label-text">Imagen</span></label>
-              <app-image-upload [folder]="'productos'" [(url)]="p.urlImagen" />
+              <app-image-upload [folder]="'productos'" medidas="Cuadrada, 1080 × 1080 px, con el producto centrado. Si no es cuadrada, se recortan los bordes." [(url)]="p.urlImagen" />
             </div>
             <div class="form-control">
               <label class="label"><span class="label-text">Precio</span></label>

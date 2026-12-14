@@ -111,13 +111,17 @@ function rangosDe(horario: HorarioDia): { abre: string; cierra: string }[] {
         </div>
       }
 
-      <!-- Hero -->
-      <section
-        class="relative flex h-56 items-center justify-center overflow-hidden bg-neutral text-neutral-content sm:h-72 md:h-80"
-        [style.background-image]="config().heroImageUrl ? 'url(' + config().heroImageUrl + ')' : null"
-        style="background-size: cover; background-position: center;"
-      >
-        <div class="absolute inset-0 bg-gradient-to-t from-neutral via-neutral/40 to-neutral/10"></div>
+      <!-- Hero: la portada se ve entera, sin recortes (suelen ser diseños con texto). Si no llega a
+           ocupar todo el ancho, los costados se completan con la misma imagen desenfocada. El padding
+           de abajo es lo que se superponen las tarjetas, para que no la tapen. -->
+      <section class="relative overflow-hidden bg-neutral pb-10 text-neutral-content md:pb-16">
+        @if (config().heroImageUrl; as portada) {
+          <img [src]="portada" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" />
+          <img [src]="portada" alt="" class="relative mx-auto block max-h-[70vh] min-h-32 w-full object-contain" fetchpriority="high" />
+        } @else {
+          <div class="h-44 sm:h-60 md:h-64"></div>
+        }
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-neutral to-transparent"></div>
         <h1 class="sr-only">{{ config().nombre }}</h1>
 
         @if (config().mostrarGaleria && galeriaItems().length > 0) {
