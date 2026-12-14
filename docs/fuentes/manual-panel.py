@@ -168,7 +168,7 @@ historia += seccion(
     Spacer(1, 4),
     p("<b>Vos ves el avance en Fidelización:</b> la lista de clientes con sus visitas (\"4 de 5\"), los más cercanos al descuento primero. Al que le toca en la próxima le podés avisar con el botón de <b>WhatsApp</b>. Cuentan los turnos completados; también se ve en la ficha de cada cliente."),
     p("<b>El cliente ve su progreso:</b> en los mails (\"Visita 3 de 5 del club\" o \"¡Este turno tiene 50% de descuento!\"), en la página de reservas al poner su email y en la página del Club. Los servicios que suman llevan la marca <b>Suma al club</b>."),
-    p("<b>Los descuentos no se acumulan:</b> si en un turno hay más de uno (club, personal o cupón), se aplica el mayor."),
+    p("<b>Los descuentos no se acumulan:</b> si en un turno hay más de uno (club, personal o cupón), se aplica el mayor. Si a la visita ya le toca el descuento del club, el cupón no se gasta: al cliente le queda para otra reserva dentro de su vigencia."),
 )
 
 historia += seccion(
