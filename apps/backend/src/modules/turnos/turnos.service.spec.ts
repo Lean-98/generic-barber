@@ -6,6 +6,7 @@ import { PrismaServiceMock } from '../../../test/mocks/prisma.service.mock';
 import { GoogleCalendarService } from '../google-calendar/google-calendar.service';
 import { MailService } from '../mail/mail.service';
 import { CuponesService } from '../cupones/cupones.service';
+import { CumpleanosService } from '../cumpleanos/cumpleanos.service';
 import { CreateTurnoDto } from './dto/create-turno.dto';
 import { ConfigService } from '@nestjs/config';
 import { generarTokenCancelacion } from './cancelacion-token.util';
@@ -78,6 +79,7 @@ describe('TurnosService', () => {
       providers: [
         TurnosService,
         CuponesService,
+        { provide: CumpleanosService, useValue: { enviarCuponSiCumpleHoy: jest.fn().mockResolvedValue(undefined) } },
         {
           provide: PrismaService,
           useValue: prismaMock,
@@ -475,7 +477,7 @@ describe('TurnosService', () => {
       expect(prismaMock.persona.update).not.toHaveBeenCalled();
     });
 
-    it.each(['2027-01-01', '1995-02-30', '1899-12-31'])('should reject an invalid cumpleaños (%s)', async (fecha) => {
+    it.each(['2027-01-01', '2026-03-31', '1995-02-30', '1899-12-31'])('should reject an invalid cumpleaños (%s)', async (fecha) => {
       prismaMock.persona.findUnique.mockResolvedValue(null);
 
       await expect(reserva({ nombre: 'Juan', apellido: 'Pérez', fechaNacimiento: fecha })).rejects.toThrow(BadRequestException);
@@ -502,6 +504,15 @@ describe('TurnosService', () => {
           panelUrl: 'https://barber.test/turnos',
         }),
       );
+    });
+
+    it('should offer the cupón de cumpleaños to the cliente once the turno is created', async () => {
+      prismaMock.persona.findUnique.mockResolvedValue(mockPersona);
+      prismaMock.turno.findUnique.mockResolvedValue(mockTurnoCreado(mockPersona));
+
+      await reserva();
+
+      expect((service as any).cumpleanosService.enviarCuponSiCumpleHoy).toHaveBeenCalledWith(mockPersona);
     });
 
     it('should still return the turno if the aviso fails', async () => {
@@ -640,6 +651,12 @@ describe('TurnosService', () => {
   });
 
   describe('buscarClientePorEmail', () => {
+    it('should find the cliente no matter the mayúsculas or spaces', async () => {
+      prismaMock.persona.findUnique.mockResolvedValue(null);
+      await service.buscarClientePorEmail(' Juan@Example.com ');
+      expect(prismaMock.persona.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { mail: 'juan@example.com' } }));
+    });
+
     it('should say when an existing cliente has no cumpleaños loaded', async () => {
       prismaMock.persona.findUnique.mockResolvedValue({ idPersona: 1, nombre: 'Juan', fechaNacimiento: null, aplicaDescuentoPersonal: false });
       await expect(service.buscarClientePorEmail('juan@example.com')).resolves.toEqual({

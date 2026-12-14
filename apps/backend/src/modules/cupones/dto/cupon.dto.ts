@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { NormalizarEmail } from '../../../common/decorators/normalizar-texto.decorator';
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -52,6 +53,7 @@ export class ValidarCuponQueryDto {
   codigo: string;
 
   @ApiPropertyOptional({ description: 'Si viene, también se fija si ese cliente ya lo usó', example: 'juan@example.com' })
+  @NormalizarEmail()
   @IsOptional()
   @IsString()
   @MaxLength(200)

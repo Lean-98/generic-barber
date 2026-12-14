@@ -140,6 +140,25 @@ describe('PersonasService', () => {
     });
   });
 
+  describe('fecha de nacimiento', () => {
+    const anioActual = `${new Date().getUTCFullYear()}-01-01`;
+
+    it('should reject a fecha with an impossible año', async () => {
+      await expect(service.create({ nombre: 'Juan', apellido: 'Pérez', fechaNacimiento: anioActual })).rejects.toThrow('Revisá el año');
+      expect(prismaMock.persona.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject it on update only if it changed', async () => {
+      prismaMock.persona.update.mockResolvedValue(mockPersona);
+      prismaMock.persona.findUnique.mockResolvedValue(mockPersona);
+      await expect(service.update(1, { fechaNacimiento: anioActual })).rejects.toThrow('Revisá el año');
+
+      prismaMock.persona.findUnique.mockResolvedValue({ ...mockPersona, fechaNacimiento: new Date(anioActual) });
+      await service.update(1, { telefono: '3511234567', fechaNacimiento: anioActual });
+      expect(prismaMock.persona.update).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('update', () => {
     it('should update a persona', async () => {
       // Arrange

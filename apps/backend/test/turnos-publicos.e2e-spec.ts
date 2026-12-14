@@ -146,9 +146,9 @@ describe('TurnosPublicosController (e2e)', () => {
       });
 
       const payload = {
-        nombre: 'María',
+        nombre: ' María ',
         apellido: 'Gómez',
-        email: 'maria@example.com',
+        email: 'Maria@Example.com',
         telefono: '+54 11 9876-5432',
         // FECHA (martes) 12:00 UTC = 9:00 AR, apertura de la franja matutina.
         fechaHoraInicio: `${FECHA}T12:00:00.000Z`,
@@ -203,7 +203,8 @@ describe('TurnosPublicosController (e2e)', () => {
       const payload = {
         nombre: 'Carlos',
         apellido: 'López',
-        email: 'carlos@example.com',
+        // Con otras mayúsculas y espacios: tiene que ser el mismo cliente.
+        email: ' Carlos@Example.com ',
         // FECHA (martes) 14:00 UTC = 11:00 AR, dentro de la franja matutina.
         fechaHoraInicio: `${FECHA}T14:00:00.000Z`,
         servicios: [{ idServicio: servicio.idServicio, cantidad: 1 }],

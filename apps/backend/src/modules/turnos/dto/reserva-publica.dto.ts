@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsOptional, IsEmail, IsNotEmpty, IsArray, IsInt, IsDateString, IsBoolean, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { IsTelefono } from '../../../common/decorators/is-telefono.decorator';
+import { NormalizarEmail, Recortar } from '../../../common/decorators/normalizar-texto.decorator';
 
 class ServicioReservaDto {
   @ApiProperty({ description: 'ID del servicio', example: 1 })
@@ -18,16 +19,19 @@ class ServicioReservaDto {
 
 export class ReservaPublicaDto {
   @ApiPropertyOptional({ description: 'Nombre del cliente (requerido solo si el email no pertenece a un cliente existente)', example: 'Juan' })
+  @Recortar()
   @IsString()
   @IsOptional()
   nombre?: string;
 
   @ApiPropertyOptional({ description: 'Apellido del cliente (requerido solo si el email no pertenece a un cliente existente)', example: 'Pérez' })
+  @Recortar()
   @IsString()
   @IsOptional()
   apellido?: string;
 
   @ApiProperty({ description: 'Email del cliente', example: 'juan@example.com' })
+  @NormalizarEmail()
   @IsEmail()
   @IsNotEmpty()
   email: string;

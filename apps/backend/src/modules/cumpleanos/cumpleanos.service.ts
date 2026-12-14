@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
-import { Cupon, Prisma } from '@prisma/client';
+import { ConfiguracionNegocio, Cupon, Persona, Prisma } from '@prisma/client';
 import { randomInt } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
@@ -69,28 +69,25 @@ export class CumpleanosService {
     });
 
     for (const persona of personas) {
-      const envio = envioCorrespondiente(persona.fechaNacimiento!, hoy, config.cumpleDiasAnticipacion, config.cumpleDiasValidez);
-      if (!envio) continue;
+      await this.enviarCupon(persona, hoy, config);
+    }
+  }
 
-      try {
-        const cupon = await this.crearCupon(persona, envio, Number(config.cumpleDescuentoPorcentaje));
-        if (!cupon) continue; // ya tenía el de este año
+  /**
+   * Al reservar online el mismo día del cumple. Si ya tenía el cupón de este
+   * año no hace nada, así que no importa si el proceso diario corrió o no.
+   * Nunca tira error: el turno ya quedó reservado.
+   */
+  async enviarCuponSiCumpleHoy(persona: Persona): Promise<void> {
+    if (!persona.fechaNacimiento || !persona.mail || !persona.recibePromociones || persona.aplicaDescuentoPersonal) return;
+    const hoy = hoyAr();
+    if (proximoCumple(persona.fechaNacimiento, hoy).getTime() !== hoy.getTime()) return;
 
-        await this.mailService.sendCuponCumpleanos(persona.mail!, {
-          nombreCliente: persona.nombre,
-          codigo: cupon.codigo,
-          descuentoPorcentaje: Number(cupon.descuentoPorcentaje),
-          fechaCumple: diaMes(envio.cumple),
-          hasta: diaMes(envio.hasta),
-          reservarUrl: this.urlReservar(cupon.codigo),
-          bajaUrl: this.urlBajaDe(persona.idPersona),
-          nombreNegocio: config.nombre,
-          logoUrl: config.logoUrl,
-          colorPrimario: config.colorPrimario,
-        });
-      } catch (err) {
-        this.logger.error(`Fallo con el cupón de cumpleaños de la persona ${persona.idPersona}: ${err}`);
-      }
+    try {
+      const config = await this.prisma.configuracionNegocio.findUnique({ where: { id: CONFIG_ID } });
+      if (config?.cumpleActivo) await this.enviarCupon(persona, hoy, config);
+    } catch (err) {
+      this.logger.error(`Fallo con el cupón de cumpleaños de la persona ${persona.idPersona}: ${err}`);
     }
   }
 
@@ -203,6 +200,32 @@ export class CumpleanosService {
   }
 
   // ─── Internos ───
+
+  /** Crea el cupón de este año y lo manda, si hoy corresponde y todavía no lo tiene. No tira error. */
+  private async enviarCupon(persona: Persona, hoy: Date, config: ConfiguracionNegocio): Promise<void> {
+    const envio = envioCorrespondiente(persona.fechaNacimiento!, hoy, config.cumpleDiasAnticipacion, config.cumpleDiasValidez);
+    if (!envio) return;
+
+    try {
+      const cupon = await this.crearCupon(persona, envio, Number(config.cumpleDescuentoPorcentaje));
+      if (!cupon) return; // ya tenía el de este año
+
+      await this.mailService.sendCuponCumpleanos(persona.mail!, {
+        nombreCliente: persona.nombre,
+        codigo: cupon.codigo,
+        descuentoPorcentaje: Number(cupon.descuentoPorcentaje),
+        fechaCumple: diaMes(envio.cumple),
+        hasta: diaMes(envio.hasta),
+        reservarUrl: this.urlReservar(cupon.codigo),
+        bajaUrl: this.urlBajaDe(persona.idPersona),
+        nombreNegocio: config.nombre,
+        logoUrl: config.logoUrl,
+        colorPrimario: config.colorPrimario,
+      });
+    } catch (err) {
+      this.logger.error(`Fallo con el cupón de cumpleaños de la persona ${persona.idPersona}: ${err}`);
+    }
+  }
 
   /** null si ya existía el cupón de ese año (o lo creó otra corrida al mismo tiempo). */
   private async crearCupon(

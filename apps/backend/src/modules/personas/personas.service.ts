@@ -5,6 +5,7 @@ import { CreatePersonaDto } from './dto/create-persona.dto';
 import { UpdatePersonaDto } from './dto/update-persona.dto';
 import { PaginatedResult, paginar } from '../../common/interfaces/paginated-result.interface';
 import { hoyAr } from '../../common/utils/fecha-ar.util';
+import { EDAD_MINIMA_PANEL, parsearFechaNacimiento } from '../../common/utils/fecha-nacimiento.util';
 
 @Injectable()
 export class PersonasService {
@@ -17,7 +18,7 @@ export class PersonasService {
         apellido: data.apellido,
         mail: data.mail,
         telefono: data.telefono,
-        fechaNacimiento: data.fechaNacimiento ? new Date(data.fechaNacimiento) : undefined,
+        fechaNacimiento: data.fechaNacimiento ? parsearFechaNacimiento(data.fechaNacimiento.slice(0, 10), EDAD_MINIMA_PANEL) : undefined,
         instagram: data.instagram,
         aplicaDescuentoPersonal: data.aplicaDescuentoPersonal ?? false,
         recibePromociones: data.recibePromociones ?? true,
@@ -73,7 +74,13 @@ export class PersonasService {
   }
 
   async update(id: number, data: UpdatePersonaDto): Promise<Persona> {
-    await this.findOne(id);
+    const actual = await this.findOne(id);
+
+    // El panel manda siempre el formulario entero: la fecha se valida solo si
+    // cambió, para que una vieja mal cargada no impida editar, por ejemplo, el
+    // teléfono.
+    const fecha = data.fechaNacimiento?.slice(0, 10);
+    const cambioFecha = !!fecha && fecha !== actual.fechaNacimiento?.toISOString().slice(0, 10);
 
     return this.prisma.persona.update({
       where: { idPersona: id },
@@ -82,7 +89,7 @@ export class PersonasService {
         apellido: data.apellido,
         mail: data.mail,
         telefono: data.telefono,
-        fechaNacimiento: data.fechaNacimiento ? new Date(data.fechaNacimiento) : undefined,
+        fechaNacimiento: cambioFecha ? parsearFechaNacimiento(fecha, EDAD_MINIMA_PANEL) : undefined,
         instagram: data.instagram,
         aplicaDescuentoPersonal: data.aplicaDescuentoPersonal,
         recibePromociones: data.recibePromociones,

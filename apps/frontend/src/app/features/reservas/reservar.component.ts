@@ -11,6 +11,7 @@ import { EmailValidoPipe, EMAIL_REGEX } from '../../shared/pipes/email-valido.pi
 import { BrandingService } from '../../core/services/branding.service';
 import { fechaLocal } from '../../shared/utils/fecha-local.util';
 import { mensajeDeErrorHttp } from '../../shared/utils/error-http.util';
+import { EDAD_MINIMA_RESERVA_ONLINE, fechaNacimientoMaxima } from '../../shared/utils/fecha-nacimiento.util';
 import { reglaClub } from '../../shared/utils/fidelizacion.util';
 
 @Component({
@@ -299,8 +300,12 @@ import { reglaClub } from '../../shared/utils/fidelizacion.util';
                     [(ngModel)]="fechaNacimiento"
                     name="fechaNacimiento"
                     min="1900-01-01"
-                    [max]="hoy"
+                    [max]="nacimientoMax"
+                    [class.input-error]="revisarNacimiento()"
                   />
+                  @if (revisarNacimiento()) {
+                    <p class="mt-1 text-sm text-error">Revisá el año de tu nacimiento: la edad mínima es {{ edadMinima }} años.</p>
+                  }
                   <label class="label">
                     <span class="label-text-alt text-base-content/60">
                       <app-icon name="star" [size]="12" className="inline -mt-0.5" />
@@ -469,7 +474,12 @@ export class ReservarComponent implements OnInit {
   verificandoCliente = signal(false);
   clienteExistente = signal<ClienteExistenteResponse | null>(null);
   private emailVerificado = '';
-  readonly hoy = fechaLocal(new Date());
+  readonly edadMinima = EDAD_MINIMA_RESERVA_ONLINE;
+  readonly nacimientoMax = fechaNacimientoMaxima(EDAD_MINIMA_RESERVA_ONLINE);
+  revisarNacimiento = computed(() => {
+    const fecha = this.fechaNacimiento();
+    return this.pedirCumpleanos() && !!fecha && (fecha > this.nacimientoMax || fecha < '1900-01-01');
+  });
   /** Regla del club de fidelización (null si está apagado). */
   club = computed(() => reglaClub(this.branding()));
   /** Al cliente nuevo, y al que ya existe pero no tiene el cumpleaños cargado. */
@@ -685,9 +695,9 @@ export class ReservarComponent implements OnInit {
 
   puedeReservar(): boolean {
     if (!EMAIL_REGEX.test(this.email().trim()) || !this.slotSeleccionado()) return false;
-    if (!this.formaPagoPreferidaId()) return false;
+    if (!this.formaPagoPreferidaId() || this.revisarNacimiento()) return false;
     if (this.clienteExistente()?.existe) return true;
-    return !!this.nombre() && !!this.apellido();
+    return !!this.nombre().trim() && !!this.apellido().trim();
   }
 
   reservar(): void {
@@ -698,7 +708,7 @@ export class ReservarComponent implements OnInit {
     this.reservasService.reservar({
       nombre: esClienteExistente ? undefined : this.nombre(),
       apellido: esClienteExistente ? undefined : this.apellido(),
-      email: this.email(),
+      email: this.email().trim(),
       telefono: this.telefono() || undefined,
       fechaNacimiento: (this.pedirCumpleanos() && this.fechaNacimiento()) || undefined,
       codigoCupon: this.cuponAplicado()?.codigo,

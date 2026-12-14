@@ -8,6 +8,7 @@ import { FechaArPipe } from '../../shared/pipes/fecha-ar.pipe';
 import { PesosPipe } from '../../shared/pipes/pesos.pipe';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { mensajeDeErrorHttp } from '../../shared/utils/error-http.util';
+import { EDAD_MINIMA_PANEL, fechaNacimientoMaxima } from '../../shared/utils/fecha-nacimiento.util';
 
 const LIMITE_PAGINA = 20;
 
@@ -166,7 +167,7 @@ const LIMITE_PAGINA = 20;
           </div>
           <div class="form-control">
             <label class="label"><span class="label-text">Fecha de nacimiento</span></label>
-            <input type="date" class="input input-bordered w-full" [(ngModel)]="nuevaFechaNacimiento" name="fechaNacimiento" />
+            <input type="date" class="input input-bordered w-full" [(ngModel)]="nuevaFechaNacimiento" name="fechaNacimiento" min="1900-01-01" [max]="nacimientoMax" />
           </div>
           <div class="form-control">
             <label class="label cursor-pointer justify-start gap-3">
@@ -281,7 +282,7 @@ const LIMITE_PAGINA = 20;
             </div>
             <div class="form-control">
               <label class="label"><span class="label-text">Fecha de nacimiento</span></label>
-              <input type="date" class="input input-bordered w-full" [(ngModel)]="p.fechaNacimiento" name="editFechaNacimiento" />
+              <input type="date" class="input input-bordered w-full" [(ngModel)]="p.fechaNacimiento" name="editFechaNacimiento" min="1900-01-01" [max]="nacimientoMax" />
             </div>
             <div class="form-control">
               <label class="label cursor-pointer justify-start gap-3">
@@ -427,6 +428,7 @@ export class PersonasComponent implements OnInit, OnDestroy {
   nuevoTelefono = '';
   nuevoInstagram = '';
   nuevaFechaNacimiento = '';
+  readonly nacimientoMax = fechaNacimientoMaxima(EDAD_MINIMA_PANEL);
   nuevoAplicaDescuentoPersonal = false;
   nuevoRecibePromociones = true;
 
