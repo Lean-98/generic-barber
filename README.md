@@ -27,7 +27,7 @@ Monorepo del sistema de gestión de peluquería: backend en NestJS y frontend en
 │   └── frontend/    # SPA Angular + Tailwind/daisyUI
 ├── diagramas-arquitectura-software/  # Diagramas UML y contexto de arquitectura
 ├── docs/            # Manual del panel, diccionario de datos y guías para el cliente
-├── scripts/         # Backups, verificación de datos y pruebas de humo
+├── scripts/         # Backups (ver docs/backups.md), verificación de datos y pruebas de humo
 ├── package.json     # Workspace raíz (scripts cruzados)
 └── package-lock.json
 ```
