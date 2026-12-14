@@ -401,8 +401,14 @@ model Cupon {
   idPersona           Int?     @map("id_persona")
   /// Año del cumpleaños al que corresponde: uno por persona y por año.
   anioCumpleanos      Int?     @map("anio_cumpleanos")
+  /// Cuándo salió el mail con el cupón de cumpleaños (aceptado por Resend). Si está vacío, el proceso diario lo reintenta.
+  mailEnviadoEn       DateTime? @map("mail_enviado_en")
+  /// Último intento fallido de ese mail; se vacía cuando sale.
+  mailFalloEn         DateTime? @map("mail_fallo_en")
   /// Cuándo se mandó el recordatorio de que el cupón vence (uno solo por cupón).
   recordatorioEnviadoEn DateTime? @map("recordatorio_enviado_en")
+  /// Último intento fallido del recordatorio; se vacía cuando sale.
+  recordatorioFalloEn DateTime? @map("recordatorio_fallo_en")
 
   turnos  Turno[]
   persona Persona? @relation(fields: [idPersona], references: [idPersona], onDelete: Cascade)

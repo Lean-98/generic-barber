@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { CumpleanosService } from './cumpleanos.service';
 import { generarTokenBaja } from './baja-promociones-token.util';
 import { PrismaServiceMock } from '../../../test/mocks/prisma.service.mock';
@@ -164,7 +164,7 @@ describe('CumpleanosService', () => {
           activo: true,
           recordatorioEnviadoEn: null,
           vigenteHasta: { gte: expect.any(Date), lte: new Date('2026-11-13T02:59:59.999Z') }, // hoy + 2 días
-          createdAt: { lt: new Date('2026-11-10T03:00:00.000Z') }, // no el que se mandó hoy
+          mailEnviadoEn: { lt: new Date('2026-11-10T03:00:00.000Z') }, // ni sin mandar, ni el que se mandó hoy
           turnos: { none: { estado: { not: 'CANCELADO' } } },
           persona: { recibePromociones: true, mail: { not: null } },
         }),
@@ -182,16 +182,16 @@ describe('CumpleanosService', () => {
         'juan@test.com',
         expect.objectContaining({ recordatorio: true, hasta: '11/11', fechaCumple: '13/11', codigo: 'CUMPLE-JUAN-AB12' }),
       );
-      expect(prisma.cupon.update).toHaveBeenCalledWith({ where: { idCupon: 3 }, data: { recordatorioEnviadoEn: expect.any(Date) } });
+      expect(prisma.cupon.update).toHaveBeenCalledWith({ where: { idCupon: 3 }, data: { recordatorioEnviadoEn: expect.any(Date), recordatorioFalloEn: null } });
     });
 
-    it('should not mark it if the mail did not go out (it retries the next day)', async () => {
+    it('should record the failure if the mail did not go out (it retries the next day)', async () => {
       prisma.cupon.findMany.mockResolvedValue([cuponPorVencer]);
       mail.sendCuponCumpleanos.mockResolvedValue(false);
 
       await service.enviarRecordatorios();
 
-      expect(prisma.cupon.update).not.toHaveBeenCalled();
+      expect(prisma.cupon.update).toHaveBeenCalledWith({ where: { idCupon: 3 }, data: { recordatorioFalloEn: expect.any(Date) } });
     });
 
     it('should do nothing with 0 days or the beneficio off', async () => {
@@ -200,6 +200,74 @@ describe('CumpleanosService', () => {
       prisma.configuracionNegocio.findUnique.mockResolvedValue({ ...configNegocio, cumpleActivo: false });
       await service.enviarRecordatorios();
       expect(prisma.cupon.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('estado del mail de regalo', () => {
+    it('should record when it went out', async () => {
+      await service.enviarCuponesDelDia();
+      expect(prisma.cupon.update).toHaveBeenCalledWith({ where: { idCupon: 1 }, data: { mailEnviadoEn: expect.any(Date), mailFalloEn: null } });
+    });
+
+    it.each([
+      ['Resend rejects it', () => mail.sendCuponCumpleanos.mockResolvedValue(false)],
+      ['the connection fails', () => mail.sendCuponCumpleanos.mockRejectedValue(new Error('red'))],
+    ])('should record the failure when %s', async (_caso, fallar) => {
+      fallar();
+      await service.enviarCuponesDelDia();
+      expect(prisma.cupon.update).toHaveBeenCalledWith({ where: { idCupon: 1 }, data: { mailFalloEn: expect.any(Date) } });
+    });
+
+    it('should retry the ones that did not go out, while they are still useful', async () => {
+      prisma.cupon.findMany.mockResolvedValue([{ idCupon: 7, codigo: 'CUMPLE-JUAN-AB12', descuentoPorcentaje: '20', vigenteHasta: new Date('2026-11-17T02:59:59.999Z'), anioCumpleanos: 2026, persona }]);
+
+      await service.reintentarFallidos();
+
+      expect(prisma.cupon.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ mailEnviadoEn: null, activo: true, vigenteHasta: { gte: expect.any(Date) } }) }),
+      );
+      expect(mail.sendCuponCumpleanos).toHaveBeenCalledWith('juan@test.com', expect.objectContaining({ recordatorio: false, fechaCumple: '13/11', hasta: '16/11' }));
+      expect(prisma.cupon.update).toHaveBeenCalledWith({ where: { idCupon: 7 }, data: { mailEnviadoEn: expect.any(Date), mailFalloEn: null } });
+    });
+  });
+
+  describe('reenviar', () => {
+    const cupon = {
+      idCupon: 3, origen: 'CUMPLEANOS', activo: true, codigo: 'CUMPLE-JUAN-AB12', descuentoPorcentaje: '20', anioCumpleanos: 2026,
+      vigenteHasta: new Date('2026-11-17T02:59:59.999Z'), mailEnviadoEn: new Date(), recordatorioEnviadoEn: null, recordatorioFalloEn: null, persona, turnos: [],
+    };
+    it.each([
+      ['regalo', {}],
+      ['recordatorio', { recordatorioEnviadoEn: new Date() }],
+      ['recordatorio', { recordatorioFalloEn: new Date() }],
+      ['regalo', { mailEnviadoEn: null, recordatorioFalloEn: new Date() }],
+    ])('should send the %s again', async (tipo, extra) => {
+      prisma.cupon.findUnique.mockResolvedValue({ ...cupon, ...extra });
+      await expect(service.reenviar(3)).resolves.toEqual({ tipo });
+      expect(mail.sendCuponCumpleanos).toHaveBeenCalledWith('juan@test.com', expect.objectContaining({ recordatorio: tipo === 'recordatorio' }));
+    });
+
+    it.each([
+      ['was used', { turnos: [{ idTurno: 1 }] }],
+      ['is paused', { activo: false }],
+      ['expired', { vigenteHasta: new Date('2026-11-09T02:59:59.999Z') }],
+      ['has no email', { persona: { ...persona, mail: null } }],
+      ['declined promos', { persona: { ...persona, recibePromociones: false } }],
+    ])('should refuse when it %s', async (_caso, extra) => {
+      prisma.cupon.findUnique.mockResolvedValue({ ...cupon, ...extra });
+      await expect(service.reenviar(3)).rejects.toThrow(BadRequestException);
+      expect(mail.sendCuponCumpleanos).not.toHaveBeenCalled();
+    });
+
+    it('should not touch a cupón de promo', async () => {
+      prisma.cupon.findUnique.mockResolvedValue({ ...cupon, origen: 'PROMO', persona: null });
+      await expect(service.reenviar(3)).rejects.toThrow(NotFoundException);
+    });
+
+    it('should say so when the mail fails', async () => {
+      prisma.cupon.findUnique.mockResolvedValue(cupon);
+      mail.sendCuponCumpleanos.mockResolvedValue(false);
+      await expect(service.reenviar(3)).rejects.toThrow(ServiceUnavailableException);
     });
   });
 

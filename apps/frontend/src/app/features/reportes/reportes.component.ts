@@ -231,18 +231,18 @@ import { BrandingService } from '../../core/services/branding.service';
       </div>
       <!-- Beneficio de cumpleaños (solo si hubo cupones en el período) -->
       @if (cumpleanos(); as c) {
-        @if (c.enviados > 0) {
+        @if (c.generados > 0) {
           <div class="card bg-base-100 shadow-sm">
             <div class="card-body">
               <h2 class="card-title text-lg">Beneficio de cumpleaños</h2>
-              <p class="text-sm text-base-content/60">Cupones de cumpleaños mandados en el período y qué pasó con ellos.</p>
+              <p class="text-sm text-base-content/60">Cupones de cumpleaños generados en el período y qué pasó con ellos.</p>
               <div class="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-lg border border-base-300 p-4">
-                  <div class="text-sm text-base-content/60">Cupones mandados</div>
-                  <div class="font-display tabular-nums mt-1 text-2xl font-medium">{{ c.enviados }}</div>
-                  @if (c.recordatoriosEnviados > 0) {
-                    <div class="text-xs text-base-content/60">{{ c.recordatoriosEnviados }} con recordatorio</div>
-                  }
+                  <div class="text-sm text-base-content/60">Cupones generados</div>
+                  <div class="font-display tabular-nums mt-1 text-2xl font-medium">{{ c.generados }}</div>
+                  <div class="text-xs text-base-content/60">
+                    {{ c.enviados }} con mail enviado{{ c.recordatoriosEnviados > 0 ? ' · ' + c.recordatoriosEnviados + ' con recordatorio' : '' }}
+                  </div>
                 </div>
                 <div class="rounded-lg border border-base-300 p-4">
                   <div class="text-sm text-base-content/60">Usados para reservar</div>
@@ -266,7 +266,7 @@ import { BrandingService } from '../../core/services/branding.service';
                 </div>
               </div>
               <p class="mt-3 text-xs text-base-content/60">
-                Cuenta por la fecha en que se mandó el cupón: un cupón de fin de mes se puede usar en un turno del mes siguiente.
+                Cuenta por la fecha en que se generó el cupón: un cupón de fin de mes se puede usar en un turno del mes siguiente.
               </p>
             </div>
           </div>

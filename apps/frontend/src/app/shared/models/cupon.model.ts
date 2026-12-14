@@ -1,5 +1,11 @@
 export type EstadoCupon = 'ACTIVO' | 'PAUSADO' | 'PROGRAMADO' | 'VENCIDO' | 'AGOTADO';
 
+/** ENVIADO = el servicio de mails lo aceptó (no garantiza que el cliente lo haya visto). */
+export interface EstadoMail {
+  estado: 'ENVIADO' | 'FALLO' | 'PENDIENTE';
+  fecha: string | null;
+}
+
 export interface Cupon {
   idCupon: number;
   codigo: string;
@@ -15,6 +21,8 @@ export interface Cupon {
   /** "PROMO" (creado en el panel) o "CUMPLEANOS" (automático). */
   origen: 'PROMO' | 'CUMPLEANOS';
   persona: { idPersona: number; nombre: string; apellido: string } | null;
+  /** Solo en los de cumpleaños. null en un mail = no salió ni va a salir. */
+  mails: { regalo: EstadoMail | null; recordatorio: EstadoMail | null; puedeReenviar: boolean } | null;
 }
 
 export interface CuponRequest {

@@ -1,10 +1,10 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { CumpleanosService, CumpleanosProximo, PreferenciaPromociones } from './cumpleanos.service';
+import { CumpleanosService, CumpleanosProximo, PreferenciaPromociones, TipoMail } from './cumpleanos.service';
 
 class ProximosQueryDto {
   @IsOptional()
@@ -38,6 +38,15 @@ export class CumpleanosController {
   @ApiQuery({ name: 'dias', required: false, example: 7 })
   proximos(@Query() query: ProximosQueryDto): Promise<CumpleanosProximo[]> {
     return this.cumpleanosService.proximos(query.dias ?? 7);
+  }
+
+  @Post('cumpleanos/cupones/:id/reenviar')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Volver a mandar el mail de un cupón de cumpleaños' })
+  reenviar(@Param('id', ParseIntPipe) id: number): Promise<{ tipo: TipoMail }> {
+    return this.cumpleanosService.reenviar(id);
   }
 
   @Get('promociones/preferencia')

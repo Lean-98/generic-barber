@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { ConfiguracionNegocio, Cupon, Persona, Prisma } from '@prisma/client';
@@ -11,11 +11,13 @@ import { urlBaja, verificarTokenBaja } from './baja-promociones-token.util';
 
 const CONFIG_ID = 1;
 
-/** El cumple al que corresponde un cupón (para el texto del recordatorio). */
-function proximoCumpleDelCupon(nacimiento: Date | null, anio: number | null): Date {
+/** El cumple al que corresponde un cupón (para el texto del mail). */
+function cumpleDelCupon(nacimiento: Date | null, anio: number | null): Date {
   return nacimiento && anio ? cumpleEnAnio(nacimiento, anio) : hoyAr();
 }
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I, que se confunden al dictarlos
+
+export type TipoMail = 'regalo' | 'recordatorio';
 
 export interface CumpleanosProximo {
   idPersona: number;
@@ -55,6 +57,8 @@ export class CumpleanosService {
 
   @Cron('0 10 * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
   async procesarDelDia(): Promise<void> {
+    // Primero los que quedaron de antes: los de hoy recién se intentan después.
+    await this.reintentarFallidos();
     await this.enviarCuponesDelDia();
     await this.enviarRecordatorios();
   }
@@ -71,6 +75,54 @@ export class CumpleanosService {
     for (const persona of personas) {
       await this.enviarCupon(persona, hoy, config);
     }
+  }
+
+  /** Cupones que se crearon pero cuyo mail no salió, mientras todavía sirvan. */
+  async reintentarFallidos(): Promise<void> {
+    const config = await this.prisma.configuracionNegocio.findUnique({ where: { id: CONFIG_ID } });
+    if (!config?.cumpleActivo) return;
+
+    const ahora = new Date();
+    const cupones = await this.prisma.cupon.findMany({
+      where: {
+        origen: 'CUMPLEANOS',
+        activo: true,
+        mailEnviadoEn: null,
+        vigenteDesde: { lte: ahora },
+        vigenteHasta: { gte: ahora },
+        turnos: { none: { estado: { not: 'CANCELADO' } } },
+        persona: { recibePromociones: true, mail: { not: null }, aplicaDescuentoPersonal: false },
+      },
+      include: { persona: true },
+    });
+    for (const cupon of cupones) {
+      await this.mandarMail(cupon, cupon.persona!, config, 'regalo');
+    }
+  }
+
+  /**
+   * Botón "Reenviar" del panel. Manda el último mail que le correspondía: el
+   * recordatorio si ya se había intentado, si no el regalo.
+   */
+  async reenviar(idCupon: number): Promise<{ tipo: TipoMail }> {
+    const cupon = await this.prisma.cupon.findUnique({
+      where: { idCupon },
+      include: { persona: true, turnos: { where: { estado: { not: 'CANCELADO' } }, select: { idTurno: true } } },
+    });
+    if (!cupon || cupon.origen !== 'CUMPLEANOS' || !cupon.persona) throw new NotFoundException('Ese cupón de cumpleaños no existe.');
+    if (cupon.turnos.length > 0) throw new BadRequestException('El cliente ya usó este cupón.');
+    if (!cupon.activo) throw new BadRequestException('El cupón está pausado: reactivalo antes de mandarlo.');
+    if (cupon.vigenteHasta < new Date()) throw new BadRequestException('El cupón ya venció.');
+    if (!cupon.persona.mail) throw new BadRequestException('El cliente no tiene email cargado.');
+    if (!cupon.persona.recibePromociones) throw new BadRequestException('El cliente eligió no recibir promociones.');
+
+    const config = await this.prisma.configuracionNegocio.findUnique({ where: { id: CONFIG_ID } });
+    if (!config) throw new NotFoundException('Falta la configuración del negocio.');
+    const tipo: TipoMail = cupon.mailEnviadoEn && (cupon.recordatorioEnviadoEn || cupon.recordatorioFalloEn) ? 'recordatorio' : 'regalo';
+    if (!(await this.mandarMail(cupon, cupon.persona, config, tipo))) {
+      throw new ServiceUnavailableException('El mail no se pudo mandar. Probá de nuevo en un rato.');
+    }
+    return { tipo };
   }
 
   /**
@@ -110,7 +162,7 @@ export class CumpleanosService {
         recordatorioEnviadoEn: null,
         vigenteDesde: { lte: ahora },
         vigenteHasta: { gte: ahora, lte: limite },
-        createdAt: { lt: inicioDiaAr(hoy) },
+        mailEnviadoEn: { lt: inicioDiaAr(hoy) },
         turnos: { none: { estado: { not: 'CANCELADO' } } },
         persona: { recibePromociones: true, mail: { not: null } },
       },
@@ -118,26 +170,7 @@ export class CumpleanosService {
     });
 
     for (const cupon of cupones) {
-      try {
-        const enviado = await this.mailService.sendCuponCumpleanos(cupon.persona!.mail!, {
-          nombreCliente: cupon.persona!.nombre,
-          codigo: cupon.codigo,
-          descuentoPorcentaje: Number(cupon.descuentoPorcentaje),
-          fechaCumple: diaMes(proximoCumpleDelCupon(cupon.persona!.fechaNacimiento, cupon.anioCumpleanos)),
-          hasta: diaMes(diaCalendarioAr(cupon.vigenteHasta)),
-          reservarUrl: this.urlReservar(cupon.codigo),
-          bajaUrl: this.urlBajaDe(cupon.persona!.idPersona),
-          nombreNegocio: config.nombre,
-          logoUrl: config.logoUrl,
-          colorPrimario: config.colorPrimario,
-          recordatorio: true,
-        });
-        if (enviado) {
-          await this.prisma.cupon.update({ where: { idCupon: cupon.idCupon }, data: { recordatorioEnviadoEn: new Date() } });
-        }
-      } catch (err) {
-        this.logger.error(`Fallo el recordatorio del cupón de cumpleaños ${cupon.idCupon}: ${err}`);
-      }
+      await this.mandarMail(cupon, cupon.persona!, config, 'recordatorio');
     }
   }
 
@@ -210,20 +243,50 @@ export class CumpleanosService {
       const cupon = await this.crearCupon(persona, envio, Number(config.cumpleDescuentoPorcentaje));
       if (!cupon) return; // ya tenía el de este año
 
-      await this.mailService.sendCuponCumpleanos(persona.mail!, {
-        nombreCliente: persona.nombre,
-        codigo: cupon.codigo,
-        descuentoPorcentaje: Number(cupon.descuentoPorcentaje),
-        fechaCumple: diaMes(envio.cumple),
-        hasta: diaMes(envio.hasta),
-        reservarUrl: this.urlReservar(cupon.codigo),
-        bajaUrl: this.urlBajaDe(persona.idPersona),
-        nombreNegocio: config.nombre,
-        logoUrl: config.logoUrl,
-        colorPrimario: config.colorPrimario,
-      });
+      await this.mandarMail(cupon, persona, config, 'regalo');
     } catch (err) {
       this.logger.error(`Fallo con el cupón de cumpleaños de la persona ${persona.idPersona}: ${err}`);
+    }
+  }
+
+  /** Manda el mail y deja registrado si salió o falló, para el panel y para reintentarlo. No tira error. */
+  private async mandarMail(cupon: Cupon, persona: Persona, config: ConfiguracionNegocio, tipo: TipoMail): Promise<boolean> {
+    const recordatorio = tipo === 'recordatorio';
+    try {
+      const enviado = await this.mailService
+        .sendCuponCumpleanos(persona.mail!, {
+          nombreCliente: persona.nombre,
+          codigo: cupon.codigo,
+          descuentoPorcentaje: Number(cupon.descuentoPorcentaje),
+          fechaCumple: diaMes(cumpleDelCupon(persona.fechaNacimiento, cupon.anioCumpleanos)),
+          hasta: diaMes(diaCalendarioAr(cupon.vigenteHasta)),
+          reservarUrl: this.urlReservar(cupon.codigo),
+          bajaUrl: this.urlBajaDe(persona.idPersona),
+          nombreNegocio: config.nombre,
+          logoUrl: config.logoUrl,
+          colorPrimario: config.colorPrimario,
+          recordatorio,
+        })
+        .catch((err) => {
+          this.logger.error(`Fallo el mail (${tipo}) del cupón de cumpleaños ${cupon.idCupon}: ${err}`);
+          return false;
+        });
+
+      const ahora = new Date();
+      await this.prisma.cupon.update({
+        where: { idCupon: cupon.idCupon },
+        data: recordatorio
+          ? enviado
+            ? { recordatorioEnviadoEn: ahora, recordatorioFalloEn: null }
+            : { recordatorioFalloEn: ahora }
+          : enviado
+            ? { mailEnviadoEn: ahora, mailFalloEn: null }
+            : { mailFalloEn: ahora },
+      });
+      return enviado;
+    } catch (err) {
+      this.logger.error(`Fallo con el cupón de cumpleaños ${cupon.idCupon}: ${err}`);
+      return false;
     }
   }
 

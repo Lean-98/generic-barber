@@ -15,6 +15,7 @@ import { ConfiguracionModule } from './modules/configuracion/configuracion.modul
 import { CategoriasModule } from './modules/categorias/categorias.module';
 import { CuponesModule } from './modules/cupones/cupones.module';
 import { CumpleanosModule } from './modules/cumpleanos/cumpleanos.module';
+import { FidelizacionModule } from './modules/fidelizacion/fidelizacion.module';
 import { CategoriasServiciosModule } from './modules/categorias-servicios/categorias-servicios.module';
 import { ProductosModule } from './modules/productos/productos.module';
 import { CursosModule } from './modules/cursos/cursos.module';
@@ -52,6 +53,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     CategoriasModule,
     CuponesModule,
     CumpleanosModule,
+    FidelizacionModule,
     CategoriasServiciosModule,
     ProductosModule,
     CursosModule,

@@ -199,6 +199,7 @@ export class LayoutComponent {
         { label: 'Clientes', route: '/personas', icon: 'users' },
         { label: 'Caja', route: '/caja', icon: 'wallet' },
         { label: 'Cupones', route: '/cupones', icon: 'tag' },
+        { label: 'Fidelización', route: '/fidelizacion', icon: 'star' },
       ],
     },
     {

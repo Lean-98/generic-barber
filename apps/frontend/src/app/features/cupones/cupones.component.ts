@@ -1,7 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CuponesService } from '../../shared/services/cupones.service';
-import { Cupon, EstadoCupon } from '../../shared/models/cupon.model';
+import { CumpleanosService } from '../../shared/services/cumpleanos.service';
+import { FechaArPipe } from '../../shared/pipes/fecha-ar.pipe';
+import { Cupon, EstadoCupon, EstadoMail } from '../../shared/models/cupon.model';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { fechaLocal } from '../../shared/utils/fecha-local.util';
 import { mensajeDeErrorHttp } from '../../shared/utils/error-http.util';
@@ -16,6 +19,12 @@ const ESTADOS: Record<EstadoCupon, { texto: string; clase: string }> = {
   VENCIDO: { texto: 'Vencido', clase: 'badge-ghost' },
 };
 
+const ESTADOS_MAIL: Record<EstadoMail['estado'], { texto: string; clase: string }> = {
+  ENVIADO: { texto: 'Enviado', clase: 'badge-success' },
+  FALLO: { texto: 'Falló', clase: 'badge-error' },
+  PENDIENTE: { texto: 'Pendiente', clase: 'badge-warning' },
+};
+
 /** "2026-11-10" → "10/11". */
 function diaMes(fecha: string): string {
   const [, m, d] = fecha.split('-');
@@ -25,7 +34,7 @@ function diaMes(fecha: string): string {
 @Component({
   selector: 'app-cupones',
   standalone: true,
-  imports: [FormsModule, IconComponent],
+  imports: [FormsModule, NgTemplateOutlet, FechaArPipe, IconComponent],
   template: `
     <div class="space-y-6 text-base-content">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -63,6 +72,10 @@ function diaMes(fecha: string): string {
                   <th>Vigencia</th>
                   <th>Usos</th>
                   <th>Estado</th>
+                  @if (verCumpleanos()) {
+                    <th>Mail de regalo</th>
+                    <th>Recordatorio</th>
+                  }
                   <th class="text-right">Acciones</th>
                 </tr>
               </thead>
@@ -88,6 +101,10 @@ function diaMes(fecha: string): string {
                     <td class="text-sm">{{ textoVigencia(c) }}</td>
                     <td class="tabular-nums text-sm">{{ c.usos }}{{ c.usosMaximos ? ' / ' + c.usosMaximos : '' }}</td>
                     <td><span class="badge badge-sm" [class]="estados[c.estado].clase">{{ estados[c.estado].texto }}</span></td>
+                    @if (verCumpleanos()) {
+                      <td><ng-container [ngTemplateOutlet]="estadoMail" [ngTemplateOutletContext]="{ $implicit: c.mails?.regalo }" /></td>
+                      <td><ng-container [ngTemplateOutlet]="estadoMail" [ngTemplateOutletContext]="{ $implicit: c.mails?.recordatorio }" /></td>
+                    }
                     <td class="text-right">
                       <div class="flex flex-wrap items-center justify-end gap-1">
                         @if (c.origen === 'PROMO') {
@@ -96,6 +113,15 @@ function diaMes(fecha: string): string {
                           </button>
                           <button class="btn btn-ghost btn-sm" (click)="copiar(c)" title="Copiar mensaje" aria-label="Copiar mensaje">
                             <app-icon name="copy" [size]="16" />
+                          </button>
+                        }
+                        @if (c.mails?.puedeReenviar) {
+                          <button class="btn btn-ghost btn-sm" [disabled]="reenviando() !== null" (click)="reenviar(c)" title="Reenviar mail" aria-label="Reenviar mail">
+                            @if (reenviando() === c.idCupon) {
+                              <span class="loading loading-spinner loading-xs"></span>
+                            } @else {
+                              <app-icon name="mail" [size]="16" />
+                            }
                           </button>
                         }
                         <button class="btn btn-ghost btn-sm" (click)="abrirEditar(c)" title="Editar" aria-label="Editar">
@@ -114,7 +140,7 @@ function diaMes(fecha: string): string {
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="6" class="py-12 text-center text-base-content/60">
+                    <td [attr.colspan]="verCumpleanos() ? 8 : 6" class="py-12 text-center text-base-content/60">
                       <div class="flex flex-col items-center gap-3">
                         <app-icon name="tag" [size]="40" />
                         <div>
@@ -133,6 +159,12 @@ function diaMes(fecha: string): string {
               </tbody>
             </table>
           </div>
+          @if (verCumpleanos()) {
+            <p class="mt-2 text-xs text-base-content/60">
+              <strong>Enviado</strong> quiere decir que el mail salió bien. Si el cliente dice que no lo vio, que busque en Promociones o Spam.
+              Si <strong>falló</strong>, se vuelve a intentar solo todos los días a las 10 mientras el cupón esté vigente, o podés reenviarlo con el botón del sobre.
+            </p>
+          }
           <p class="mt-2 text-xs text-base-content/60">
             Cada cliente lo puede usar una vez (se reconoce por el email). Si cancela el turno, el cupón le vuelve a quedar
             disponible. No se suma con otros descuentos: si el turno ya tiene uno mayor (club o personal), queda ese.
@@ -140,6 +172,17 @@ function diaMes(fecha: string): string {
         </div>
       </div>
     </div>
+
+    <ng-template #estadoMail let-m>
+      @if (m) {
+        <span class="badge badge-sm" [class]="etiquetaMail(m).clase">{{ etiquetaMail(m).texto }}</span>
+        @if (m.fecha) {
+          <div class="mt-0.5 whitespace-nowrap text-xs text-base-content/60">{{ m.fecha | fechaAr: 'cortaHora' }}</div>
+        }
+      } @else {
+        <span class="text-base-content/60">—</span>
+      }
+    </ng-template>
 
     <dialog #modal class="modal">
       <div class="modal-box max-w-lg">
@@ -241,12 +284,15 @@ function diaMes(fecha: string): string {
 })
 export class CuponesComponent implements OnInit {
   private readonly cuponesService = inject(CuponesService);
+  private readonly cumpleanosService = inject(CumpleanosService);
   @ViewChild('modal') modalRef!: ElementRef<HTMLDialogElement>;
   @ViewChild('eliminarModal') eliminarModalRef!: ElementRef<HTMLDialogElement>;
   cuponAEliminar = signal<Cupon | null>(null);
   eliminando = signal(false);
 
   readonly estados = ESTADOS;
+  /** Cupón cuyo mail se está reenviando. */
+  reenviando = signal<number | null>(null);
   cupones = signal<Cupon[]>([]);
   /** Los de cumpleaños son personales y automáticos: van aparte de las promos. */
   verCumpleanos = signal(false);
@@ -277,6 +323,7 @@ export class CuponesComponent implements OnInit {
 
   alternarVista(): void {
     this.verCumpleanos.update((v) => !v);
+    this.errorLista.set('');
     this.cargar();
   }
 
@@ -361,6 +408,22 @@ export class CuponesComponent implements OnInit {
     });
   }
 
+  reenviar(c: Cupon): void {
+    this.reenviando.set(c.idCupon);
+    this.cumpleanosService.reenviarMail(c.idCupon).subscribe({
+      next: ({ tipo }) => {
+        this.reenviando.set(null);
+        this.cargar();
+        this.mostrarAviso(`${tipo === 'regalo' ? 'Mail de regalo' : 'Recordatorio'} reenviado a ${c.persona?.nombre}.`);
+      },
+      error: (err) => {
+        this.reenviando.set(null);
+        this.cargar();
+        this.errorLista.set(mensajeDeErrorHttp(err, 'No se pudo reenviar el mail'));
+      },
+    });
+  }
+
   confirmarEliminar(c: Cupon): void {
     this.cuponAEliminar.set(c);
     this.eliminarModalRef.nativeElement.showModal();
@@ -388,6 +451,10 @@ export class CuponesComponent implements OnInit {
         this.errorLista.set(mensajeDeErrorHttp(err, 'No se pudo borrar el cupón'));
       },
     });
+  }
+
+  etiquetaMail(m: EstadoMail): { texto: string; clase: string } {
+    return ESTADOS_MAIL[m.estado];
   }
 
   textoVigencia(c: Cupon): string {

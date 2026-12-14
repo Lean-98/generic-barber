@@ -110,7 +110,8 @@ historia += seccion(
         ["Turnos", "Agenda en vista <b>Lista</b> o <b>Calendario</b>, semana por semana. Alta de turnos y cambios de estado."],
         ["Clientes", "Alta, edición y búsqueda (por nombre, apellido, mail o teléfono). Historial de turnos de cada uno. Botón <b>Cumplen este mes</b>."],
         ["Caja", "Cobrar turnos, vender productos, registrar egresos y hacer el cierre del día."],
-        ["Cupones", "Códigos de descuento para compartir por WhatsApp, y los cupones de cumpleaños."],
+        ["Cupones", "Códigos de descuento para compartir por WhatsApp, y los cupones de cumpleaños (con el estado de cada mail)."],
+        ["Fidelización", "Cuántas visitas lleva cada cliente en el club y a quién le toca el descuento."],
         ["Servicios / Productos / Cursos", "Lo que ofrecés: precios, duración, fotos, stock y lo que se muestra en la web."],
         ["Reportes", "Ingresos, turnos, servicios y clientes del período, rentabilidad, clientes para recontactar y beneficio de cumpleaños."],
         ["Marca", "Todo lo de la web: logo, colores, textos, horarios de atención, descuentos, beneficio de cumpleaños, reserva online y recordatorios."],
@@ -165,6 +166,7 @@ historia += seccion(
         "<b>Descuento de personal:</b> se activa en el mismo lugar. Para que aplique, marcá al cliente como <b>Es empleado</b> en Clientes.",
     ]),
     Spacer(1, 4),
+    p("<b>Vos ves el avance en Fidelización:</b> la lista de clientes con sus visitas (\"4 de 5\"), los más cercanos al descuento primero. Al que le toca en la próxima le podés avisar con el botón de <b>WhatsApp</b>. Cuentan los turnos completados; también se ve en la ficha de cada cliente."),
     p("<b>El cliente ve su progreso:</b> en los mails (\"Visita 3 de 5 del club\" o \"¡Este turno tiene 50% de descuento!\"), en la página de reservas al poner su email y en la página del Club. Los servicios que suman llevan la marca <b>Suma al club</b>."),
     p("<b>Los descuentos no se acumulan:</b> si en un turno hay más de uno (club, personal o cupón), se aplica el mayor."),
 )
@@ -201,6 +203,7 @@ historia += seccion(
     p("<b>Quién lo recibe:</b> los clientes con email y cumpleaños cargados que aceptaron recibir promociones y que no son empleados. Uno por año, solo con su email y una sola vez."),
     p("<b>Para los que no tienen email:</b> en el Dashboard, <b>Cumpleaños de esta semana</b> tiene un botón <b>Saludar</b> que abre WhatsApp con el mensaje armado (con el código si tiene cupón)."),
     p(f"<b>Promociones:</b> el cliente elige al reservar si quiere recibirlas; lo podés cambiar en su ficha (<b>Recibe promociones</b>) y cada mail trae un link para darse de baja. Los cupones de cumpleaños se ven en <b>Cupones {F} Ver los de cumpleaños</b>."),
+    p("<b>¿Salió el mail?</b> En esa misma lista, cada cupón muestra si el mail de regalo y el recordatorio están <b>Enviado</b>, <b>Pendiente</b> o <b>Falló</b>. Si falló, se reintenta solo al día siguiente, o lo mandás en el momento con el botón del <b>sobre</b>. Enviado quiere decir que salió bien: si el cliente no lo ve, que busque en Promociones o Spam."),
 )
 
 historia += seccion(
@@ -220,7 +223,7 @@ historia += seccion(
         ["Resumen y gráficos", "Ingresos, egresos, balance, turnos por estado, formas de pago, servicios más pedidos y mejores clientes del período elegido."],
         ["Rentabilidad", "Cuánto dejaron los servicios después de costos, el resultado del período, cuántos turnos por mes necesitás para cubrir los gastos fijos y cuánto se dejó de cobrar por la fidelización y por los cupones. Para que funcione, cargá tus gastos en el botón <b>Costos</b> y el costo de insumos de cada servicio en <b>Servicios</b>. Estos números no se ven en la web."],
         ["Clientes para recontactar", "<b>Dejaron de venir</b> (más de 30 a 180 días, a elección) y <b>Nunca vinieron</b>. Cada uno tiene un botón de WhatsApp con un mensaje ya escrito invitándolo a reservar. No aparecen los que ya tienen un turno reservado."],
-        ["Beneficio de cumpleaños", "Cupones de cumpleaños mandados en el período, cuántos se usaron, lo facturado con esos turnos y el descuento otorgado."],
+        ["Beneficio de cumpleaños", "Cupones de cumpleaños generados en el período, a cuántos les salió el mail, cuántos se usaron, lo facturado con esos turnos y el descuento otorgado."],
     ], [0.27, 0.73]),
 )
 
@@ -241,6 +244,7 @@ historia += seccion(
         ["Ya existe un cupón con el código …", "Cada código tiene que ser único. Elegí otro (por ejemplo, agregale el mes: HOY20NOV)."],
         ["Este cupón ya se usó en turnos: pausalo en vez de borrarlo", "Un cupón usado no se puede borrar, para no perder de dónde vino el descuento. Pausalo con la cruz."],
         ["La fecha de fin tiene que ser igual o posterior a la de inicio", "En el cupón, el \"Hasta\" quedó antes que el \"Desde\". Corregilo."],
+        ["El mail no se pudo mandar. Probá de nuevo en un rato", "Falló el servicio de mails al reenviar un cupón. Esperá unos minutos y reintentá; si sigue, avisá a soporte."],
     ], [0.40, 0.60]),
     Spacer(1, 6),
     p("<b>¿Te devolvió al login sin avisar?</b> Se venció la sesión. Volvé a entrar y seguí donde estabas. Si algo no funciona y no aparece en esta lista, sacale una captura de pantalla al mensaje y mandala a soporte."),

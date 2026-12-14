@@ -185,12 +185,12 @@ describe('ReportesService', () => {
     it('counts sent and used cupones, and what was billed with them', async () => {
       prisma.cupon.findMany.mockResolvedValue([
         // Usado y completado con 20%.
-        { recordatorioEnviadoEn: null, turnos: [{ estado: 'COMPLETADO', detalles: [det(20, 'CUPON')] }] },
+        { mailEnviadoEn: new Date(), recordatorioEnviadoEn: null, turnos: [{ estado: 'COMPLETADO', detalles: [det(20, 'CUPON')] }] },
         // Usado, el turno todavía no pasó.
-        { recordatorioEnviadoEn: new Date(), turnos: [{ estado: 'CONFIRMADO', detalles: [det(20, 'CUPON')] }] },
+        { mailEnviadoEn: new Date(), recordatorioEnviadoEn: new Date(), turnos: [{ estado: 'CONFIRMADO', detalles: [det(20, 'CUPON')] }] },
         // Sin usar (los cancelados ya vienen filtrados).
-        { recordatorioEnviadoEn: new Date(), turnos: [] },
-        { recordatorioEnviadoEn: null, turnos: [] },
+        { mailEnviadoEn: new Date(), recordatorioEnviadoEn: new Date(), turnos: [] },
+        { mailEnviadoEn: null, recordatorioEnviadoEn: null, turnos: [] },
       ]);
 
       const r = await service.getCumpleanos('2026-11-01', '2026-11-30');
@@ -199,7 +199,8 @@ describe('ReportesService', () => {
         where: { origen: 'CUMPLEANOS', createdAt: { gte: expect.any(Date), lte: expect.any(Date) } },
       }));
       expect(r).toEqual({
-        enviados: 4,
+        generados: 4,
+        enviados: 3,
         usados: 2,
         porcentajeUso: 50,
         recordatoriosEnviados: 2,

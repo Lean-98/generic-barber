@@ -9,6 +9,20 @@ type Db = Pick<PrismaClient, 'turno' | 'persona'> | Prisma.TransactionClient;
 
 export type EstadoCupon = 'ACTIVO' | 'PAUSADO' | 'PROGRAMADO' | 'VENCIDO' | 'AGOTADO';
 
+/** ENVIADO = Resend lo aceptó (no garantiza que el cliente lo haya visto). */
+export interface EstadoMail {
+  estado: 'ENVIADO' | 'FALLO' | 'PENDIENTE';
+  /** Cuándo salió o falló; null si está pendiente. */
+  fecha: Date | null;
+}
+
+export interface MailsCupon {
+  /** null = no salió ni va a salir (ej. venció, o el cliente no acepta promociones). */
+  regalo: EstadoMail | null;
+  recordatorio: EstadoMail | null;
+  puedeReenviar: boolean;
+}
+
 export interface CuponPanel {
   idCupon: number;
   codigo: string;
@@ -24,6 +38,8 @@ export interface CuponPanel {
   origen: string;
   /** Cupón personal (el de cumpleaños): a quién pertenece. */
   persona: { idPersona: number; nombre: string; apellido: string } | null;
+  /** Solo en los de cumpleaños (al listar). */
+  mails: MailsCupon | null;
 }
 
 export type ValidacionCupon =
@@ -59,7 +75,7 @@ export class CuponesService {
       this.prisma.cupon.findMany({
         where: origen ? { origen } : undefined,
         orderBy: { vigenteDesde: 'desc' },
-        include: { persona: { select: { idPersona: true, nombre: true, apellido: true } } },
+        include: { persona: { select: { idPersona: true, nombre: true, apellido: true, mail: true, recibePromociones: true } } },
       }),
       this.prisma.turno.groupBy({
         by: ['idCupon'],
@@ -68,7 +84,25 @@ export class CuponesService {
       }),
     ]);
     const usosPorCupon = new Map(usos.map((u) => [u.idCupon, u._count._all]));
-    return cupones.map((c) => this.aPanel(c, usosPorCupon.get(c.idCupon) ?? 0));
+    const config = cupones.some((c) => c.origen === 'CUMPLEANOS')
+      ? await this.prisma.configuracionNegocio.findUnique({ where: { id: 1 }, select: { cumpleActivo: true, cumpleDiasRecordatorio: true } })
+      : null;
+
+    return cupones.map((c) => {
+      const panel = this.aPanel(c, usosPorCupon.get(c.idCupon) ?? 0);
+      if (c.origen !== 'CUMPLEANOS' || !c.persona) return panel;
+
+      const puedeReenviar = panel.estado === 'ACTIVO' && panel.usos === 0 && !!c.persona.mail && c.persona.recibePromociones;
+      const automatico = puedeReenviar && !!config?.cumpleActivo;
+      return {
+        ...panel,
+        mails: {
+          regalo: this.estadoMail(c.mailEnviadoEn, c.mailFalloEn, automatico),
+          recordatorio: this.estadoMail(c.recordatorioEnviadoEn, c.recordatorioFalloEn, automatico && config!.cumpleDiasRecordatorio > 0),
+          puedeReenviar,
+        },
+      };
+    });
   }
 
   async create(dto: CreateCuponDto): Promise<CuponPanel> {
@@ -209,6 +243,12 @@ export class CuponesService {
     return { vigenteDesde: inicioDiaAr(d), vigenteHasta: finDiaAr(h) };
   }
 
+  private estadoMail(enviadoEn: Date | null, falloEn: Date | null, vaASalir: boolean): EstadoMail | null {
+    if (enviadoEn) return { estado: 'ENVIADO', fecha: enviadoEn };
+    if (falloEn) return { estado: 'FALLO', fecha: falloEn };
+    return vaASalir ? { estado: 'PENDIENTE', fecha: null } : null;
+  }
+
   private aPanel(
     c: Cupon & { persona?: { idPersona: number; nombre: string; apellido: string } | null },
     usos: number,
@@ -232,7 +272,8 @@ export class CuponesService {
       activo: c.activo,
       estado,
       origen: c.origen,
-      persona: c.persona ?? null,
+      persona: c.persona ? { idPersona: c.persona.idPersona, nombre: c.persona.nombre, apellido: c.persona.apellido } : null,
+      mails: null,
     };
   }
 }

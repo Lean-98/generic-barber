@@ -76,6 +76,29 @@ describe('CuponesService', () => {
         ['PAUSA', 'PAUSADO', 0],
         ['FINDE', 'PROGRAMADO', 0],
       ]);
+      expect(lista[0].mails).toBeNull();
+    });
+
+    it('should tell whether the mails of the cumpleaños ones went out', async () => {
+      const persona = { idPersona: 5, nombre: 'Juan', apellido: 'Pérez', mail: 'juan@test.com', recibePromociones: true };
+      const cumple = (extra: object) => cupon({ origen: 'CUMPLEANOS', persona, mailEnviadoEn: null, mailFalloEn: null, recordatorioEnviadoEn: null, recordatorioFalloEn: null, ...extra });
+      const fecha = new Date('2026-11-10T13:00:00.000Z');
+      prisma.configuracionNegocio.findUnique.mockResolvedValue({ cumpleActivo: true, cumpleDiasRecordatorio: 2 });
+      prisma.turno.groupBy.mockResolvedValue([]);
+      prisma.cupon.findMany.mockResolvedValue([
+        cumple({ idCupon: 1, mailEnviadoEn: fecha }),
+        cumple({ idCupon: 2, mailFalloEn: fecha }),
+        cumple({ idCupon: 3, persona: { ...persona, recibePromociones: false } }),
+      ]);
+
+      const lista = await service.findAll('CUMPLEANOS');
+
+      expect(lista.map((c) => c.mails)).toEqual([
+        { regalo: { estado: 'ENVIADO', fecha }, recordatorio: { estado: 'PENDIENTE', fecha: null }, puedeReenviar: true },
+        { regalo: { estado: 'FALLO', fecha }, recordatorio: { estado: 'PENDIENTE', fecha: null }, puedeReenviar: true },
+        { regalo: null, recordatorio: null, puedeReenviar: false },
+      ]);
+      expect(lista[0].persona).toEqual({ idPersona: 5, nombre: 'Juan', apellido: 'Pérez' });
     });
   });
 
