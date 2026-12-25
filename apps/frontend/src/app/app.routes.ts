@@ -6,6 +6,7 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    data: { web: true },
     loadComponent: () => import('./features/landing/landing.component').then((m) => m.LandingComponent),
   },
   {
@@ -25,35 +26,48 @@ export const routes: Routes = [
   },
   {
     path: 'reservar',
+    data: { web: true },
     loadComponent: () => import('./features/reservas/reservar.component').then((m) => m.ReservarComponent),
   },
   {
     path: 'cancelar-turno',
+    data: { web: true },
     loadComponent: () => import('./features/reservas/cancelar-turno.component').then((m) => m.CancelarTurnoComponent),
   },
   {
     path: 'promociones',
+    data: { web: true },
     loadComponent: () =>
       import('./features/promociones/preferencia-promociones.component').then((m) => m.PreferenciaPromocionesComponent),
   },
   {
     path: 'tienda',
+    data: { web: true },
     loadComponent: () => import('./features/landing/tienda.component').then((m) => m.TiendaComponent),
   },
   {
+    path: 'tienda/:id',
+    data: { web: true },
+    loadComponent: () => import('./features/landing/producto-detalle.component').then((m) => m.ProductoDetalleComponent),
+  },
+  {
     path: 'cursos-info',
+    data: { web: true },
     loadComponent: () => import('./features/landing/cursos-info.component').then((m) => m.CursosInfoComponent),
   },
   {
     path: 'cursos-info/:id',
+    data: { web: true },
     loadComponent: () => import('./features/landing/curso-detalle.component').then((m) => m.CursoDetalleComponent),
   },
   {
     path: 'nosotros',
+    data: { web: true },
     loadComponent: () => import('./features/landing/nosotros.component').then((m) => m.NosotrosComponent),
   },
   {
     path: 'club',
+    data: { web: true },
     loadComponent: () => import('./features/landing/club.component').then((m) => m.ClubComponent),
   },
   {

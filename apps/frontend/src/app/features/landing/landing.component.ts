@@ -1,386 +1,333 @@
-import { Component, OnInit, OnDestroy, inject, signal, computed, effect } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { ConfiguracionService } from '../../shared/services/configuracion.service';
-import { ConfiguracionNegocio, HorarioDia } from '../../shared/models/configuracion.model';
+import { BrandingService } from '../../core/services/branding.service';
 import { ServiciosService } from '../../shared/services/servicios.service';
 import { Servicio } from '../../shared/models/servicio.model';
 import { ProductosService } from '../../shared/services/productos.service';
+import { Producto } from '../../shared/models/producto.model';
 import { CursosService } from '../../shared/services/cursos.service';
+import { Curso } from '../../shared/models/curso.model';
 import { IconComponent } from '../../shared/ui/icon.component';
-import { BrandMarkComponent } from '../../shared/ui/brand-mark.component';
 import { PesosPipe } from '../../shared/pipes/pesos.pipe';
-import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
+import { WebHeaderComponent } from '../../shared/ui/web/web-header.component';
+import { WebFooterComponent } from '../../shared/ui/web/web-footer.component';
+import { WebTituloComponent } from '../../shared/ui/web/web-titulo.component';
+import { ProductoCardComponent } from '../../shared/ui/web/producto-card.component';
+import { CursoCardComponent } from '../../shared/ui/web/curso-card.component';
+import { estadoApertura, filasHorario } from '../../shared/utils/horarios.util';
+import { nombreClub, reglaClub } from '../../shared/utils/fidelizacion.util';
 
-const DIAS_ORDEN: { dia: number; nombre: string }[] = [
-  { dia: 1, nombre: 'Lunes' },
-  { dia: 2, nombre: 'Martes' },
-  { dia: 3, nombre: 'Miércoles' },
-  { dia: 4, nombre: 'Jueves' },
-  { dia: 5, nombre: 'Viernes' },
-  { dia: 6, nombre: 'Sábado' },
-  { dia: 0, nombre: 'Domingo' },
-];
-
-/** Minutos desde medianoche de un "HH:mm". */
-function minutosDe(horaHHmm: string): number {
-  const [hora, minuto] = horaHHmm.split(':').map(Number);
-  return hora * 60 + minuto;
-}
-
-/** Turnos del día (uno o dos, para horario partido), ordenados por hora de apertura. */
-function rangosDe(horario: HorarioDia): { abre: string; cierra: string }[] {
-  const rangos: { abre: string; cierra: string }[] = [];
-  if (horario.abre && horario.cierra) rangos.push({ abre: horario.abre, cierra: horario.cierra });
-  if (horario.abre2 && horario.cierra2) rangos.push({ abre: horario.abre2, cierra: horario.cierra2 });
-  return rangos.sort((a, b) => minutosDe(a.abre) - minutosDe(b.abre));
-}
+type Seccion = 'servicios' | 'acerca' | 'productos' | 'cursos' | 'galeria' | 'ubicacion';
 
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [RouterLink, IconComponent, BrandMarkComponent, PesosPipe],
+  imports: [RouterLink, IconComponent, PesosPipe, WebHeaderComponent, WebFooterComponent, WebTituloComponent, ProductoCardComponent, CursoCardComponent],
   template: `
     <div class="min-h-screen bg-base-100 text-base-content">
-      <!-- Header -->
-      <header class="navbar sticky top-0 z-40 bg-neutral px-4 text-neutral-content sm:px-6">
-        <div class="navbar-start gap-3">
-          <button class="btn btn-ghost btn-square lg:hidden" (click)="menuAbierto.set(!menuAbierto())" aria-label="Menú">
-            <app-icon [name]="menuAbierto() ? 'x' : 'menu'" [size]="20" />
-          </button>
-          <app-brand-mark [hero]="true" barHeight="h-8" nameClass="hidden truncate sm:inline" />
-        </div>
-        <nav class="navbar-center hidden items-center gap-6 text-sm font-medium lg:flex">
-          @if (config().mostrarNosotros) {
-            <a routerLink="/nosotros" class="opacity-80 hover:opacity-100">Sobre nosotros</a>
-          }
-          @if (config().mostrarServicios) {
-            <a href="#servicios" class="opacity-80 hover:opacity-100">Servicios</a>
-          }
-          @if (config().mostrarTienda && hayProductos()) {
-            <a routerLink="/tienda" class="opacity-80 hover:opacity-100">Productos</a>
-          }
-          @if (config().mostrarCursos && hayCursos()) {
-            <a routerLink="/cursos-info" class="opacity-80 hover:opacity-100">Cursos</a>
-          }
-          @if (config().mostrarGaleria && galeriaItems().length > 0) {
-            <a href="#galeria" class="opacity-80 hover:opacity-100">Galería</a>
-          }
-          @if (config().mostrarUbicacion && config().direccion) {
-            <a href="#ubicacion" class="opacity-80 hover:opacity-100">Ubicación</a>
-          }
-          @if (config().mostrarClub) {
-            <a routerLink="/club" class="opacity-80 hover:opacity-100">Authentic Club</a>
-          }
-        </nav>
-        <div class="navbar-end gap-4">
-          <a routerLink="/reservar" class="btn btn-primary btn-sm gap-2">
-            <app-icon name="calendar" [size]="16" />
-            Reservar
-          </a>
-        </div>
-      </header>
+      <app-web-header />
 
-      <!-- Menú mobile -->
-      @if (menuAbierto()) {
-        <div class="fixed inset-0 z-30 lg:hidden" (click)="menuAbierto.set(false)">
-          <div class="absolute inset-0 bg-black/50"></div>
-          <nav class="relative flex flex-col gap-1 bg-neutral px-4 py-3 text-neutral-content shadow-xl" (click)="$event.stopPropagation()">
-            @if (config().mostrarNosotros) {
-              <a routerLink="/nosotros" class="rounded-md px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-white/5 hover:opacity-100" (click)="menuAbierto.set(false)">Sobre nosotros</a>
-            }
-            @if (config().mostrarServicios) {
-              <a href="#servicios" class="rounded-md px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-white/5 hover:opacity-100" (click)="menuAbierto.set(false)">Servicios</a>
-            }
-            @if (config().mostrarTienda && hayProductos()) {
-              <a routerLink="/tienda" class="rounded-md px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-white/5 hover:opacity-100" (click)="menuAbierto.set(false)">Productos</a>
-            }
-            @if (config().mostrarCursos && hayCursos()) {
-              <a routerLink="/cursos-info" class="rounded-md px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-white/5 hover:opacity-100" (click)="menuAbierto.set(false)">Cursos</a>
-            }
-            @if (config().mostrarGaleria && galeriaItems().length > 0) {
-              <a href="#galeria" class="rounded-md px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-white/5 hover:opacity-100" (click)="menuAbierto.set(false)">Galería</a>
-            }
-            @if (config().mostrarUbicacion && config().direccion) {
-              <a href="#ubicacion" class="rounded-md px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-white/5 hover:opacity-100" (click)="menuAbierto.set(false)">Ubicación</a>
-            }
-            @if (config().mostrarClub) {
-              <a routerLink="/club" class="rounded-md px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-white/5 hover:opacity-100" (click)="menuAbierto.set(false)">Authentic Club</a>
-            }
-          </nav>
-        </div>
-      }
-
-      <!-- Hero: la portada se ve entera, sin recortes (suelen ser diseños con texto). Si no llega a
-           ocupar todo el ancho, los costados se completan con la misma imagen desenfocada. El padding
-           de abajo es lo que se superponen las tarjetas, para que no la tapen. -->
-      <section class="relative overflow-hidden bg-neutral pb-10 text-neutral-content md:pb-16">
-        @if (config().heroImageUrl; as portada) {
-          <img [src]="portada" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" />
-          <img [src]="portada" alt="" class="relative mx-auto block max-h-[70vh] min-h-32 w-full object-contain" fetchpriority="high" />
+      <!-- Portada a pantalla completa: foto con un oscurecido encima y el nombre al centro.
+           Lleva una foto sin texto (1920×1080): los costados se recortan según la pantalla. -->
+      <section class="relative isolate flex min-h-[calc(100svh-4rem)] items-center justify-center overflow-hidden bg-neutral text-neutral-content lg:min-h-[calc(100svh-5rem)]">
+        @if (c().heroImageUrl; as portada) {
+          <img [src]="portada" alt="" class="absolute inset-0 -z-10 h-full w-full object-cover" fetchpriority="high" />
+          <div class="absolute inset-0 -z-10 bg-black/60"></div>
         } @else {
-          <div class="h-44 sm:h-60 md:h-64"></div>
+          <div class="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.08),transparent_65%)]"></div>
         }
-        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-neutral to-transparent"></div>
-        <h1 class="sr-only">{{ config().nombre }}</h1>
+        <div class="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-black/70 to-transparent"></div>
 
-        @if (config().mostrarGaleria && galeriaItems().length > 0) {
-          <a
-            href="#galeria"
-            class="btn btn-sm absolute right-4 top-4 gap-2 border-none bg-base-100/90 text-base-content hover:bg-base-100 sm:right-6 sm:top-6"
-          >
-            <app-icon name="image" [size]="16" />
-            Ver fotos
-          </a>
-        }
+        <!-- Marco fino: le da el aire "de cartel" sin tapar la foto. -->
+        <div class="pointer-events-none absolute inset-4 border border-white/15 sm:inset-6 lg:inset-8"></div>
+
+        <div class="mx-auto max-w-5xl px-6 py-24 text-center">
+          @if (estado(); as e) {
+            <p class="inline-flex items-center gap-2 border border-white/25 bg-black/30 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.3em] backdrop-blur-sm">
+              <span class="h-2 w-2 rounded-full" [class]="e.abierto ? 'bg-success' : 'bg-white/40'"></span>
+              {{ e.texto }}
+            </p>
+          }
+          <h1 class="mt-6 text-[clamp(3.5rem,13vw,10rem)] !leading-[0.85] text-white">{{ c().nombre }}</h1>
+          @if (c().direccion; as direccion) {
+            <p class="mx-auto mt-6 max-w-xl text-sm uppercase tracking-[0.2em] text-white/75">
+              <app-icon name="map-pin" [size]="16" className="-mt-1 mr-1.5 inline-block text-primary" />
+              {{ direccion }}
+            </p>
+          }
+          <div class="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
+            <a routerLink="/reservar" class="btn btn-primary btn-lg px-10">
+              <app-icon name="calendar" [size]="18" />
+              Reservar turno
+            </a>
+            <a routerLink="/" fragment="servicios" class="btn btn-outline btn-lg border-white/40 px-10 text-white hover:border-white hover:bg-white hover:text-black">
+              Ver servicios
+            </a>
+          </div>
+        </div>
       </section>
 
-      <!-- Cuerpo: contenido + sidebar de reserva fija, estilo tarjetas superpuestas al hero -->
-      <div class="relative z-10 mx-auto -mt-10 max-w-6xl px-4 pb-16 sm:px-6 md:-mt-16">
-        <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-          <!-- Columna principal: todo el contenido scrolleable comparte contenedor con la sidebar,
-               así la sidebar tiene "espacio" para quedar fija durante todo el scroll de la página. -->
-          <div class="order-2 min-w-0 flex-1 space-y-6 lg:order-1">
-            @if (config().descripcion; as descripcion) {
-              <div id="acerca-de" class="card scroll-mt-24 bg-base-100 shadow-sm">
-                <div class="card-body">
-                  <h2 class="font-display text-lg font-semibold">Acerca de {{ config().nombre }}</h2>
-                  <p class="whitespace-pre-line text-base-content/70">{{ descripcion }}</p>
-                </div>
-              </div>
-            }
-
-            <div id="servicios" class="card scroll-mt-24 bg-base-100 shadow-sm">
-              <div class="card-body">
-                <h2 class="font-display text-lg font-semibold">Servicios</h2>
-                @if (servicios().length > 0) {
-                  <ul class="mt-2 divide-y divide-base-300">
-                    @for (servicio of servicios(); track servicio.idServicio) {
-                      <li class="-mx-2 rounded-lg px-2 py-3 transition-colors hover:bg-base-200">
-                        <div class="flex items-center gap-4">
-                          <div class="avatar placeholder shrink-0">
-                            <div class="w-11 rounded-full bg-primary text-primary-content">
-                              <app-icon name="scissors" [size]="18" />
-                            </div>
-                          </div>
-                          <div class="min-w-0 flex-1">
-                            <div class="truncate font-medium">{{ servicio.nombre }}</div>
-                            <div class="text-sm text-base-content/60">{{ servicio.duracionMinutos }} min</div>
-                          </div>
-                          <div class="shrink-0 tabular-nums font-semibold text-primary">{{ servicio.precio | pesos }}</div>
-                          @if (servicio.descripcion) {
-                            <button
-                              type="button"
-                              class="btn btn-ghost btn-square btn-sm shrink-0"
-                              (click)="toggleDescripcionServicio(servicio.idServicio)"
-                              [attr.aria-expanded]="descripcionesExpandidas().has(servicio.idServicio)"
-                              [attr.aria-label]="descripcionesExpandidas().has(servicio.idServicio) ? 'Ocultar descripción de ' + servicio.nombre : 'Ver descripción de ' + servicio.nombre"
-                            >
-                              <app-icon
-                                name="chevron-down"
-                                [size]="16"
-                                [className]="'transition-transform ' + (descripcionesExpandidas().has(servicio.idServicio) ? 'rotate-180' : '')"
-                              />
-                            </button>
-                          }
-                        </div>
-                        @if (servicio.descripcion && descripcionesExpandidas().has(servicio.idServicio)) {
-                          <p class="mt-2 whitespace-pre-line pl-[3.75rem] text-sm text-base-content/70">{{ servicio.descripcion }}</p>
-                        }
-                      </li>
-                    }
-                  </ul>
-                } @else {
-                  <p class="text-base-content/60">Todavía no hay servicios cargados.</p>
+      <!-- Franja con los servicios, a modo de cartel corrido. -->
+      @if (servicios().length > 0) {
+        <div class="overflow-hidden border-y border-base-content/10 bg-primary py-4 text-neutral" aria-hidden="true">
+          <div class="web-marquesina flex w-max">
+            @for (vuelta of [0, 1]; track vuelta) {
+              <div class="flex shrink-0 items-center">
+                @for (s of marquesina(); track $index) {
+                  <span class="font-urbana px-6 text-3xl uppercase tracking-wide">{{ s }}</span>
+                  <app-icon name="scissors" [size]="20" className="shrink-0 opacity-60" />
                 }
-              </div>
-            </div>
-
-            @if (config().mostrarGaleria && galeriaItems().length > 0) {
-              <div id="galeria" class="card scroll-mt-24 overflow-hidden bg-base-100 shadow-sm">
-                <div class="card-body pb-4">
-                  <h2 class="font-display text-lg font-semibold">Galería</h2>
-                </div>
-
-                <div
-                  id="galeria-carousel"
-                  class="carousel w-full"
-                  (mouseenter)="pausarAutoplayGaleria()"
-                  (mouseleave)="reanudarAutoplayGaleria($event)"
-                  (wheel)="onWheelGaleria($event)"
-                >
-                  @for (item of galeriaItems(); track item.id; let i = $index) {
-                    <div class="carousel-item relative w-full">
-                      <img [src]="item.url" [alt]="'Foto ' + (i + 1) + ' de la galería de ' + config().nombre" class="aspect-video w-full object-cover" loading="lazy" />
-                      @if (galeriaItems().length > 1) {
-                        <div class="absolute left-2 right-2 top-1/2 flex -translate-y-1/2 justify-between">
-                          <button
-                            type="button"
-                            (click)="irAGaleria(i === 0 ? galeriaItems().length - 1 : i - 1)"
-                            class="btn btn-circle btn-sm border-none bg-base-100/80"
-                          >
-                            ❮
-                          </button>
-                          <button
-                            type="button"
-                            (click)="irAGaleria((i + 1) % galeriaItems().length)"
-                            class="btn btn-circle btn-sm border-none bg-base-100/80"
-                          >
-                            ❯
-                          </button>
-                        </div>
-                      }
-                    </div>
-                  }
-                </div>
-
-                @if (galeriaItems().length > 1) {
-                  <div class="card-body flex-row justify-center gap-2 pt-4">
-                    @for (item of galeriaItems(); track item.id; let i = $index) {
-                      <button type="button" (click)="irAGaleria(i)" class="btn btn-circle btn-ghost btn-xs">{{ i + 1 }}</button>
-                    }
-                  </div>
-                }
-              </div>
-            }
-
-            @if (config().direccion) {
-              <div id="ubicacion" class="card scroll-mt-24 bg-base-100 shadow-sm">
-                <div class="card-body">
-                  <h2 class="font-display text-lg font-semibold">Ubicación</h2>
-                  <p class="mt-1 flex items-center gap-2 text-base-content/70">
-                    <app-icon name="map-pin" [size]="18" className="shrink-0" />
-                    {{ config().direccion }}
-                  </p>
-                  @if (mapaUrl(); as url) {
-                    <div class="mt-4 overflow-hidden rounded-lg border border-base-300">
-                      <iframe [src]="url" width="100%" height="320" style="border:0" loading="lazy" title="Ubicación"></iframe>
-                    </div>
-                  }
-                </div>
-              </div>
-            }
-
-            @if (config().politicaReservas; as politica) {
-              <div class="card bg-base-100 shadow-sm">
-                <div class="card-body">
-                  <h2 class="font-display text-lg font-semibold">Política de reservas</h2>
-                  <p class="whitespace-pre-line text-base-content/70">{{ politica }}</p>
-                </div>
               </div>
             }
           </div>
+        </div>
+      }
 
-          <!-- Sidebar de reserva: fija en pantalla mientras el resto del contenido scrollea.
-               Solo en desktop (lg): en mobile el card es alto y, si quedara sticky, tapa
-               casi toda la pantalla e impide ver el resto de las secciones al hacer scroll. -->
-          <aside id="horarios" class="order-1 scroll-mt-24 lg:sticky lg:top-20 lg:order-2 lg:w-[360px] lg:shrink-0">
-            <div class="card bg-base-100 shadow-sm">
-              <div class="card-body items-center p-7 text-center">
-                <div class="avatar placeholder">
-                  <div class="w-24 rounded-full bg-base-200 text-3xl">
-                    @if (logoParaAvatar(); as url) {
-                      <img [src]="url" [alt]="config().nombre" />
-                    } @else {
-                      <span class="font-display">{{ inicial() }}</span>
-                    }
-                  </div>
-                </div>
-                <p class="font-display mt-4 text-2xl font-semibold">{{ config().nombre }}</p>
-                <a routerLink="/reservar" class="btn btn-primary btn-block mt-5 gap-2">
-                  <app-icon name="calendar" [size]="20" />
-                  Reservar
-                </a>
+      <!-- Servicios: lista de precios en dos columnas. Los interruptores de "Navegación" en
+           Marca solo manejan los links del menú; Servicios y Ubicación se ven siempre (como antes). -->
+      <section id="servicios" class="scroll-mt-20 py-20 lg:py-28">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+          <app-web-titulo [numero]="numero('servicios')" titulo="Servicios" />
 
-                @if (proximaAperturaTexto(); as estado) {
-                  <div class="collapse-arrow collapse mt-5 w-full border border-base-300 text-left">
-                    <input type="checkbox" />
-                    <div class="collapse-title min-h-0 flex items-center gap-2 py-3 text-sm font-medium">
-                      <app-icon name="clock" [size]="16" className="shrink-0" />
-                      {{ estado }}
-                    </div>
-                    <div class="collapse-content">
-                      <div class="divide-y divide-base-300 text-sm">
-                        @for (fila of filasHorario(); track fila.dia) {
-                          <div class="flex items-center justify-between py-1.5">
-                            <span [class.font-semibold]="fila.esHoy">{{ fila.nombre }}</span>
-                            <span [class.font-semibold]="fila.esHoy" [class.opacity-50]="fila.cerrado">
-                              {{ fila.cerrado ? 'Cerrado' : fila.horarioTexto }}
-                            </span>
-                          </div>
+          @if (servicios().length > 0) {
+            <!-- Dos listas independientes (no una grilla): al abrir una descripción, solo crece
+                 su columna y la otra no queda con huecos. En el celular van una debajo de la otra. -->
+            <div class="mt-14 grid items-start gap-x-16 md:grid-cols-2">
+              @for (columna of columnasServicios(); track $index) {
+                <ul>
+                  @for (s of columna; track s.idServicio) {
+                    <li class="border-b border-base-content/10">
+                      @if (s.descripcion) {
+                        <!-- Con descripción: toda la fila abre y cierra el texto (acordeón). -->
+                        <button
+                          type="button"
+                          class="group w-full py-5 text-left"
+                          (click)="toggleDescripcion(s.idServicio)"
+                          [attr.aria-expanded]="abiertos().has(s.idServicio)"
+                          [attr.aria-controls]="'servicio-desc-' + s.idServicio"
+                        >
+                          <span class="flex items-baseline">
+                            <span class="text-lg font-semibold uppercase tracking-wide transition-colors group-hover:text-primary">{{ s.nombre }}</span>
+                            <span class="web-puntos"></span>
+                            <span class="shrink-0 text-lg font-semibold tabular-nums text-primary">{{ s.precio | pesos }}</span>
+                            <app-icon
+                              name="chevron-down"
+                              [size]="18"
+                              [className]="'ml-3 shrink-0 self-center text-base-content/50 transition-transform duration-200 ' + (abiertos().has(s.idServicio) ? 'rotate-180' : '')"
+                            />
+                          </span>
+                          <span class="mt-1 block text-sm text-base-content/55">{{ s.duracionMinutos }} min</span>
+                        </button>
+                        @if (abiertos().has(s.idServicio)) {
+                          <p [id]="'servicio-desc-' + s.idServicio" class="-mt-2 whitespace-pre-line pb-5 pr-8 text-sm text-base-content/70">{{ s.descripcion }}</p>
                         }
-                      </div>
-                      <p class="mt-2 text-xs text-base-content/60">Zona horaria: Argentina (UTC-3)</p>
-                    </div>
-                  </div>
-                }
-
-                @if (config().direccion; as direccion) {
-                  <a href="#ubicacion" class="mt-3 flex w-full items-start gap-2 text-left text-sm hover:text-primary">
-                    <app-icon name="map-pin" [size]="16" className="mt-0.5 shrink-0" />
-                    <span>{{ direccion }}</span>
-                  </a>
-                }
-
-                @if (tieneContacto()) {
-                  <div class="collapse-arrow collapse mt-3 w-full border border-base-300 text-left">
-                    <input type="checkbox" />
-                    <div class="collapse-title min-h-0 py-3 text-sm font-medium">Ponete en contacto</div>
-                    <div class="collapse-content space-y-2 text-sm">
-                      @if (config().whatsappUrl; as url) {
-                        <a [href]="url" target="_blank" rel="noopener" class="flex items-center gap-2 hover:text-primary">
-                          <app-icon name="whatsapp" [size]="16" />
-                          <span>WhatsApp</span>
-                        </a>
-                      }
-                      @if (config().email; as email) {
-                        <a [href]="'mailto:' + email" class="flex items-center gap-2 hover:text-primary">
-                          <app-icon name="mail" [size]="16" />
-                          <span>{{ email }}</span>
-                        </a>
-                      }
-                      @if (config().googleReviewsUrl; as url) {
-                        <a [href]="url" target="_blank" rel="noopener" class="flex items-center gap-2 hover:text-primary">
-                          <app-icon name="star" [size]="16" />
-                          <span>Dejanos tu reseña en Google</span>
-                        </a>
-                      }
-                      @if (config().instagramUrl || config().facebookUrl) {
-                        <div class="flex items-center gap-3 pt-1">
-                          @if (config().instagramUrl; as url) {
-                            <a [href]="url" target="_blank" rel="noopener" class="btn btn-ghost btn-square btn-sm" aria-label="Instagram">
-                              <app-icon name="instagram" [size]="18" />
-                            </a>
-                          }
-                          @if (config().facebookUrl; as url) {
-                            <a [href]="url" target="_blank" rel="noopener" class="btn btn-ghost btn-square btn-sm" aria-label="Facebook">
-                              <app-icon name="facebook" [size]="18" />
-                            </a>
-                          }
+                      } @else {
+                        <div class="py-5">
+                          <div class="flex items-baseline">
+                            <span class="text-lg font-semibold uppercase tracking-wide">{{ s.nombre }}</span>
+                            <span class="web-puntos"></span>
+                            <span class="shrink-0 text-lg font-semibold tabular-nums text-primary">{{ s.precio | pesos }}</span>
+                            @if (hayDescripciones()) {
+                              <!-- Mismo ancho que la flecha, así los precios quedan alineados. -->
+                              <span class="ml-3 w-[18px] shrink-0"></span>
+                            }
+                          </div>
+                          <p class="mt-1 text-sm text-base-content/55">{{ s.duracionMinutos }} min</p>
                         </div>
                       }
-                    </div>
-                  </div>
-                }
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+            <div class="mt-12 text-center">
+              <a routerLink="/reservar" class="btn btn-primary px-10">Reservar turno</a>
+            </div>
+          } @else {
+            <p class="mt-12 text-center text-base-content/60">Todavía no hay servicios cargados.</p>
+          }
+        </div>
+      </section>
+
+      <!-- Acerca de + horarios, en dos columnas iguales. -->
+      @if (c().descripcion || c().politicaReservas || c().horarios?.length) {
+        <section id="horarios" class="scroll-mt-20 border-y border-base-content/10 bg-base-200 py-20 lg:py-28">
+          <div class="mx-auto grid max-w-6xl gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <app-web-titulo [numero]="numero('acerca')" [titulo]="'Acerca de ' + c().nombre" [centro]="false" />
+              @if (c().descripcion; as descripcion) {
+                <p class="mt-6 whitespace-pre-line text-base-content/70 sm:text-lg">{{ descripcion }}</p>
+              }
+              @if (c().politicaReservas; as politica) {
+                <details class="group mt-8 border-t border-base-content/10 pt-5">
+                  <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-semibold uppercase tracking-[0.25em]">
+                    Política de reservas
+                    <app-icon name="chevron-down" [size]="16" className="transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p class="mt-4 whitespace-pre-line text-sm text-base-content/65">{{ politica }}</p>
+                </details>
+              }
+            </div>
+
+            @if (c().horarios?.length) {
+              <div class="border border-base-content/10 bg-base-100 p-6 sm:p-10">
+                <div class="flex items-center justify-between gap-4">
+                  <h3 class="text-3xl">Horarios</h3>
+                  @if (estado(); as e) {
+                    <span class="text-[11px] font-semibold uppercase tracking-[0.2em]" [class.text-success]="e.abierto" [class.opacity-50]="!e.abierto">
+                      {{ e.abierto ? 'Abierto ahora' : 'Cerrado ahora' }}
+                    </span>
+                  }
+                </div>
+                <ul class="mt-6 divide-y divide-base-content/10">
+                  @for (fila of semana(); track fila.dia) {
+                    <li class="flex items-center justify-between gap-4 py-3" [class.text-primary]="fila.esHoy">
+                      <span class="text-sm uppercase tracking-[0.15em]" [class.font-semibold]="fila.esHoy">{{ fila.nombre }}</span>
+                      <span class="tabular-nums" [class.opacity-50]="fila.cerrado" [class.font-semibold]="fila.esHoy">
+                        {{ fila.cerrado ? 'Cerrado' : fila.horarioTexto }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+                <p class="mt-4 text-xs text-base-content/50">Hora de Argentina (UTC-3)</p>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- Club: franja destacada con el color de la marca. -->
+      @if (c().mostrarClub && club(); as regla) {
+        <section class="relative overflow-hidden bg-primary text-neutral">
+          <div class="mx-auto grid max-w-6xl items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-24">
+            <div class="text-center lg:text-left">
+              <p class="text-xs font-semibold uppercase tracking-[0.3em] opacity-80">{{ nombreClub() }}</p>
+              <h2 class="mt-4 text-5xl sm:text-6xl lg:text-7xl">
+                Cada {{ regla.visitasRequeridas }} visitas,
+                <span class="block text-[clamp(5rem,14vw,9rem)] !leading-[0.85]">{{ regla.descuento }} off</span>
+              </h2>
+              <p class="mx-auto mt-6 max-w-md opacity-80 lg:mx-0">Sumá visitas con cada turno y en la número {{ regla.visitasRequeridas }} te hacemos el descuento al cobrar.</p>
+              <a routerLink="/club" class="btn btn-neutral mt-8 px-8">
+                Conocé el club
+                <app-icon name="arrow-right" [size]="16" />
+              </a>
+            </div>
+            @if (c().clubImagenUrl; as imagen) {
+              <img [src]="imagen" [alt]="'Tarjeta ' + nombreClub()" class="mx-auto w-full max-w-lg -rotate-2 shadow-2xl ring-1 ring-black/20 transition-transform duration-500 motion-safe:hover:rotate-0" loading="lazy" />
+            }
+          </div>
+        </section>
+      }
+
+      @if (c().mostrarTienda && productos().length > 0) {
+        <section class="py-20 lg:py-28">
+          <div class="mx-auto max-w-7xl px-4 sm:px-6">
+            <app-web-titulo [numero]="numero('productos')" [titulo]="c().productosTitulo || 'Nuestros productos'" [bajada]="c().productosDescripcion" />
+            <div class="mt-14 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
+              @for (p of productos(); track p.idProducto) {
+                <app-producto-card [producto]="p" />
+              }
+            </div>
+            <div class="mt-12 text-center">
+              <a routerLink="/tienda" class="btn btn-outline px-10">Ver todos los productos</a>
+            </div>
+          </div>
+        </section>
+      }
+
+      @if (c().mostrarCursos && cursos().length > 0) {
+        <section class="border-t border-base-content/10 bg-base-200 py-20 lg:py-28">
+          <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <app-web-titulo [numero]="numero('cursos')" [titulo]="c().cursosTitulo || 'Nuestros cursos'" [bajada]="c().cursosDescripcion" />
+            <div class="mt-14 grid gap-6" [class]="gridCursos()">
+              @for (curso of cursos(); track curso.idCurso) {
+                <app-curso-card [curso]="curso" />
+              }
+            </div>
+            <div class="mt-12 text-center">
+              <a routerLink="/cursos-info" class="btn btn-outline px-10">Ver todos los cursos</a>
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- Galería: grilla pareja de fotos cuadradas; al tocar una se ve entera. -->
+      @if (c().mostrarGaleria && galeria().length > 0) {
+        <section id="galeria" class="scroll-mt-20 py-20 lg:py-28">
+          <div class="mx-auto max-w-7xl px-4 sm:px-6">
+            <app-web-titulo [numero]="numero('galeria')" titulo="Galería" />
+            <div class="mt-14 grid gap-1 sm:gap-2" [class]="gridGaleria()">
+              @for (url of galeria(); track $index; let i = $index) {
+                <button type="button" class="group relative aspect-square overflow-hidden bg-base-200" (click)="abrirFoto(i)" [attr.aria-label]="'Ver foto ' + (i + 1)">
+                  <img [src]="url" [alt]="'Foto ' + (i + 1) + ' de ' + c().nombre" class="h-full w-full object-cover grayscale-[35%] transition duration-700 ease-out group-hover:grayscale-0 motion-safe:group-hover:scale-105" loading="lazy" />
+                </button>
+              }
+            </div>
+          </div>
+
+          <dialog #fotoModal class="modal" (keydown)="teclaFoto($event)" aria-label="Foto de la galería">
+            <div class="modal-box flex max-h-none w-auto max-w-[95vw] items-center justify-center overflow-visible rounded-none bg-transparent p-0 shadow-none">
+              @if (fotoActual() !== null) {
+                <img [src]="galeria()[fotoActual()!]" [alt]="'Foto ' + (fotoActual()! + 1)" class="max-h-[85vh] w-auto max-w-full" />
+              }
+              @if (galeria().length > 1) {
+                <button type="button" class="btn btn-circle absolute left-2 top-1/2 -translate-y-1/2 border-none bg-black/60 text-white hover:bg-black" (click)="moverFoto(-1)" aria-label="Foto anterior">
+                  <app-icon name="arrow-left" [size]="18" />
+                </button>
+                <button type="button" class="btn btn-circle absolute right-2 top-1/2 -translate-y-1/2 border-none bg-black/60 text-white hover:bg-black" (click)="moverFoto(1)" aria-label="Foto siguiente">
+                  <app-icon name="arrow-right" [size]="18" />
+                </button>
+              }
+              <form method="dialog">
+                <button class="btn btn-circle btn-sm absolute right-2 top-2 border-none bg-black/60 text-white hover:bg-black" aria-label="Cerrar">✕</button>
+              </form>
+              @if (fotoActual() !== null) {
+                <p class="absolute -bottom-8 left-0 right-0 text-center text-xs uppercase tracking-[0.3em] text-white/70">{{ fotoActual()! + 1 }} / {{ galeria().length }}</p>
+              }
+            </div>
+            <form method="dialog" class="modal-backdrop bg-black/90"><button>Cerrar</button></form>
+          </dialog>
+        </section>
+      }
+
+      <!-- Ubicación: mapa y datos de contacto, mitad y mitad. -->
+      @if (c().direccion) {
+        <section id="ubicacion" class="scroll-mt-20 border-t border-base-content/10">
+          <div class="grid lg:grid-cols-2">
+            @if (mapaUrl(); as url) {
+              <iframe [src]="url" class="h-80 w-full grayscale-[60%] lg:h-full lg:min-h-[480px]" style="border:0" loading="lazy" title="Mapa de la ubicación"></iframe>
+            }
+            <div class="flex items-center bg-base-200 px-4 py-16 sm:px-12 lg:px-16">
+              <div class="w-full max-w-lg">
+                <app-web-titulo [numero]="numero('ubicacion')" titulo="Ubicación" [centro]="false" />
+                <p class="mt-6 flex items-start gap-3 text-lg">
+                  <app-icon name="map-pin" [size]="20" className="mt-1 shrink-0 text-primary" />
+                  {{ c().direccion }}
+                </p>
+                <div class="mt-8 flex flex-wrap gap-3">
+                  <a [href]="comoLlegar()" target="_blank" rel="noopener" class="btn btn-primary">Cómo llegar</a>
+                  @if (c().whatsappUrl; as url) {
+                    <a [href]="url" target="_blank" rel="noopener" class="btn btn-outline">
+                      <app-icon name="whatsapp" [size]="16" />
+                      WhatsApp
+                    </a>
+                  }
+                </div>
               </div>
             </div>
-          </aside>
-        </div>
-      </div>
+          </div>
+        </section>
+      }
 
-      <!-- Footer -->
-      <footer class="border-t border-base-300 py-8 text-center text-sm text-base-content/60">
-        <p>© {{ currentYear }} {{ config().nombre }}</p>
-        <p class="mt-1 text-xs text-base-content/40">Powered by {{ poweredBy }}</p>
-      </footer>
+      <app-web-footer />
 
-      <!-- WhatsApp flotante -->
-      @if (config().whatsappUrl; as url) {
+      @if (c().whatsappUrl; as url) {
         <a
           [href]="url"
           target="_blank"
           rel="noopener"
-          class="btn btn-circle btn-lg fixed bottom-6 right-6 z-40 border-none bg-[#25D366] text-white shadow-lg hover:bg-[#1ebe5a]"
+          class="btn btn-circle btn-lg fixed bottom-24 right-4 z-40 border-none bg-[#25D366] text-white shadow-lg hover:bg-[#1ebe5a] lg:bottom-6 lg:right-6"
           aria-label="Escribinos por WhatsApp"
         >
           <app-icon name="whatsapp" [size]="26" />
@@ -389,259 +336,109 @@ function rangosDe(horario: HorarioDia): { abre: string; cierra: string }[] {
     </div>
   `,
 })
-export class LandingComponent implements OnInit, OnDestroy {
-  private readonly configuracionService = inject(ConfiguracionService);
+export class LandingComponent implements OnInit {
   private readonly serviciosService = inject(ServiciosService);
   private readonly productosService = inject(ProductosService);
   private readonly cursosService = inject(CursosService);
   private readonly sanitizer = inject(DomSanitizer);
-  private autoplayIntervalId: ReturnType<typeof setInterval> | null = null;
-  private indiceGaleriaActual = 0;
+  private readonly fotoModal = viewChild<ElementRef<HTMLDialogElement>>('fotoModal');
 
-  constructor() {
-    // Reinicia el autoplay cuando cambia la cantidad de fotos (ej. al cargar los datos).
-    effect(() => {
-      const cantidad = this.galeriaItems().length;
-      this.detenerAutoplayGaleria();
-      if (cantidad > 1) {
-        this.iniciarAutoplayGaleria(cantidad);
-      }
-    });
-  }
-
-  config = signal<ConfiguracionNegocio>({
-    nombre: 'Peluquería',
-    logoUrl: null,
-    iconoUrl: null,
-    colorPrimario: null,
-    colorSecundario: null,
-    heroImageUrl: null,
-    descripcion: null,
-    telefono: null,
-    email: null,
-    direccion: null,
-    instagramUrl: null,
-    facebookUrl: null,
-    googleReviewsUrl: null,
-    whatsappUrl: null,
-    politicaReservas: null,
-    horarios: null,
-    galeriaUrls: null,
-    productosTitulo: null,
-    productosDescripcion: null,
-    cursosTitulo: null,
-    cursosDescripcion: null,
-    sobreNosotros: null,
-    sobreNosotrosBajada: null,
-    clubNombre: null,
-    clubBajada: null,
-    clubImagenUrl: null,
-    clubBeneficios: null,
-    clubNota: null,
-    mostrarNosotros: true,
-    mostrarClub: true,
-    mostrarTienda: true,
-    mostrarCursos: true,
-    mostrarServicios: true,
-    mostrarGaleria: true,
-    mostrarUbicacion: true,
-    fidelizacionActiva: false,
-    fidelizacionVisitasRequeridas: null,
-    fidelizacionDescuentoPorcentaje: null,
-    fidelizacionFechaInicio: null,
-    descuentoEmpleadoActivo: false,
-    descuentoEmpleadoPorcentaje: null,
-    recordatorioActivo: true,
-    recordatorioHorasAntes: 24,
-    reservaAnticipacionMinutos: 15,
-    cumpleActivo: false,
-    cumpleDescuentoPorcentaje: 20,
-    cumpleDiasAnticipacion: 3,
-    cumpleDiasValidez: 7,
-    cumpleDiasRecordatorio: 2,
-  });
+  c = inject(BrandingService).branding;
   servicios = signal<Servicio[]>([]);
-  descripcionesExpandidas = signal<Set<number>>(new Set());
-  hayProductos = signal(false);
-  hayCursos = signal(false);
-  menuAbierto = signal(false);
-  currentYear = new Date().getFullYear();
-  protected readonly poweredBy = POWERED_BY_NAME;
+  productos = signal<Producto[]>([]);
+  cursos = signal<Curso[]>([]);
+  fotoActual = signal<number | null>(null);
+  /** Servicios con la descripción abierta. */
+  abiertos = signal<Set<number>>(new Set());
+  /** Mitad y mitad, en orden: la primera columna se lee de arriba a abajo y sigue la segunda. */
+  columnasServicios = computed(() => {
+    const lista = this.servicios();
+    const mitad = Math.ceil(lista.length / 2);
+    return [lista.slice(0, mitad), lista.slice(mitad)];
+  });
+  hayDescripciones = computed(() => this.servicios().some((s) => !!s.descripcion));
 
-  tituloCorto = computed(() => `Bienvenido a ${this.config().nombre}`);
-
-  logoParaAvatar = computed(() => this.config().iconoUrl || this.config().logoUrl);
-  inicial = computed(() => this.config().nombre.trim().charAt(0).toUpperCase() || 'P');
-
-  tieneContacto = computed(
-    () =>
-      !!(
-        this.config().whatsappUrl ||
-        this.config().email ||
-        this.config().googleReviewsUrl ||
-        this.config().instagramUrl ||
-        this.config().facebookUrl
-      ),
-  );
-
-  filasHorario = computed(() => {
-    const horarios = this.config().horarios;
-    const hoy = new Date().getDay();
-    return DIAS_ORDEN.map(({ dia, nombre }) => {
-      const existente = horarios?.find((h) => h.dia === dia);
-      const rangos = existente ? rangosDe(existente) : [];
-      return {
-        dia,
-        nombre,
-        cerrado: existente?.cerrado ?? true,
-        horarioTexto: rangos.map((r) => `${r.abre} - ${r.cierra}`).join(' y '),
-        esHoy: dia === hoy,
-      };
-    });
+  estado = computed(() => estadoApertura(this.c().horarios));
+  semana = computed(() => filasHorario(this.c().horarios));
+  club = computed(() => reglaClub(this.c()));
+  nombreClub = computed(() => nombreClub(this.c().clubNombre));
+  galeria = computed(() => this.c().galeriaUrls ?? []);
+  /** Con 1 o 2 fotos la grilla se angosta y queda centrada; si no, 2 columnas en el celular y 3 en pantallas grandes. */
+  gridGaleria = computed(() => {
+    const n = this.galeria().length;
+    if (n === 1) return 'mx-auto max-w-xl';
+    if (n === 2 || n === 4) return 'mx-auto max-w-4xl grid-cols-2';
+    return 'grid-cols-2 md:grid-cols-3';
+  });
+  /** Con 1 o 2 cursos la grilla se angosta y queda centrada. */
+  gridCursos = computed(() => {
+    const n = this.cursos().length;
+    if (n === 1) return 'mx-auto max-w-sm';
+    if (n === 2) return 'mx-auto max-w-3xl sm:grid-cols-2';
+    return 'sm:grid-cols-2 lg:grid-cols-3';
   });
 
-  estaAbierto = computed<{ abierto: boolean } | null>(() => {
-    const horarios = this.config().horarios;
-    if (!horarios || horarios.length === 0) return null;
-
-    const ahora = new Date();
-    const horaHoy = horarios.find((h) => h.dia === ahora.getDay());
-    if (!horaHoy || horaHoy.cerrado) return { abierto: false };
-
-    const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();
-    const abierto = rangosDe(horaHoy).some((r) => minutosAhora >= minutosDe(r.abre) && minutosAhora < minutosDe(r.cierra));
-
-    return { abierto };
+  /** Nombres de los servicios repetidos hasta llenar la franja, aunque haya pocos. */
+  marquesina = computed(() => {
+    const nombres = this.servicios().map((s) => s.nombre);
+    if (nombres.length === 0) return [];
+    const veces = Math.max(1, Math.ceil(8 / nombres.length));
+    return Array.from({ length: veces }, () => nombres).flat();
   });
 
-  /** Texto tipo "Abierto ahora" / "Cerrado · Abre martes a las 11:00" para el resumen de la sidebar. */
-  proximaAperturaTexto = computed<string | null>(() => {
-    const horarios = this.config().horarios;
-    if (!horarios || horarios.length === 0) return null;
-
-    if (this.estaAbierto()?.abierto) return 'Abierto ahora';
-
-    const ahora = new Date();
-    const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();
-
-    for (let i = 0; i < 7; i++) {
-      const dia = (ahora.getDay() + i) % 7;
-      const horario = horarios.find((h) => h.dia === dia);
-      if (!horario || horario.cerrado) continue;
-
-      const rangos = rangosDe(horario);
-      if (rangos.length === 0) continue;
-
-      if (i === 0) {
-        const siguiente = rangos.find((r) => minutosDe(r.abre) > minutosAhora);
-        if (!siguiente) continue; // ya pasaron todos los turnos de hoy
-        return `Cerrado · Abre hoy a las ${siguiente.abre}`;
-      }
-
-      const nombreDia = DIAS_ORDEN.find((d) => d.dia === dia)?.nombre ?? '';
-      return `Cerrado · Abre ${nombreDia} a las ${rangos[0].abre}`;
-    }
-
-    return 'Cerrado';
-  });
-
-  galeriaItems = computed(() => {
-    const fotos = this.config().galeriaUrls ?? [];
-    return fotos.map((url, i) => ({ url, id: `galeria-${i}` }));
+  /** Las secciones que se ven, en orden: de ahí sale el "01", "02"... de cada título. */
+  private secciones = computed<Seccion[]>(() => {
+    const c = this.c();
+    const lista: Seccion[] = [];
+    lista.push('servicios');
+    if (c.descripcion || c.politicaReservas || c.horarios?.length) lista.push('acerca');
+    if (c.mostrarTienda && this.productos().length) lista.push('productos');
+    if (c.mostrarCursos && this.cursos().length) lista.push('cursos');
+    if (c.mostrarGaleria && this.galeria().length) lista.push('galeria');
+    if (c.direccion) lista.push('ubicacion');
+    return lista;
   });
 
   mapaUrl = computed<SafeResourceUrl | null>(() => {
-    const direccion = this.config().direccion;
+    const direccion = this.c().direccion;
     if (!direccion) return null;
     const url = `https://www.google.com/maps?q=${encodeURIComponent(direccion)}&output=embed`;
     return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   });
 
+  comoLlegar = computed(() => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(this.c().direccion ?? '')}`);
+
   ngOnInit(): void {
-    this.configuracionService.getBranding().subscribe({
-      next: (data) => this.config.set(data),
-      error: () => {},
-    });
     this.serviciosService.findAll(true, undefined, 1, 200).subscribe((res) => this.servicios.set(res.data));
-    this.productosService.findAll(true, undefined, 1, 1).subscribe((res) => this.hayProductos.set(res.total > 0));
-    this.cursosService.findAll(true, 1, 1).subscribe((res) => this.hayCursos.set(res.total > 0));
+    this.productosService.findAll(true, undefined, 1, 4).subscribe((res) => this.productos.set(res.data));
+    this.cursosService.findAll(true, 1, 3).subscribe((res) => this.cursos.set(res.data));
   }
 
-  ngOnDestroy(): void {
-    this.detenerAutoplayGaleria();
+  numero(seccion: Seccion): number {
+    return this.secciones().indexOf(seccion) + 1;
   }
 
-  toggleDescripcionServicio(idServicio: number): void {
-    this.descripcionesExpandidas.update((actuales) => {
-      const nuevas = new Set(actuales);
-      if (nuevas.has(idServicio)) {
-        nuevas.delete(idServicio);
-      } else {
-        nuevas.add(idServicio);
-      }
-      return nuevas;
+  toggleDescripcion(idServicio: number): void {
+    this.abiertos.update((actuales) => {
+      const nuevos = new Set(actuales);
+      if (nuevos.has(idServicio)) nuevos.delete(idServicio);
+      else nuevos.add(idServicio);
+      return nuevos;
     });
   }
 
-  pausarAutoplayGaleria(): void {
-    this.detenerAutoplayGaleria();
+  abrirFoto(indice: number): void {
+    this.fotoActual.set(indice);
+    this.fotoModal()?.nativeElement.showModal();
   }
 
-  reanudarAutoplayGaleria(event: Event): void {
-    const cantidad = this.galeriaItems().length;
-    if (cantidad <= 1) return;
-
-    const carousel = event.currentTarget as HTMLElement;
-    const ancho = carousel.clientWidth || 1;
-    this.indiceGaleriaActual = Math.round(carousel.scrollLeft / ancho) % cantidad;
-    this.iniciarAutoplayGaleria(cantidad);
+  moverFoto(paso: number): void {
+    const total = this.galeria().length;
+    this.fotoActual.update((i) => ((i ?? 0) + paso + total) % total);
   }
 
-  /** Navegación manual (flechas y puntos): mueve solo el scroll horizontal del carrusel. */
-  irAGaleria(index: number): void {
-    this.indiceGaleriaActual = index;
-    this.desplazarCarouselA(index);
-  }
-
-  /**
-   * Sin esto, algunos navegadores (ej. Firefox) redirigen la rueda del mouse hacia el scroll
-   * horizontal del carrusel cuando el cursor pasa por encima (no tiene overflow vertical propio),
-   * lo que hace que el scroll snap-mandatory "trabe" el scroll normal de la página. Si el gesto
-   * es mayormente vertical, lo dejamos pasar como scroll de página en vez de mover el carrusel.
-   */
-  onWheelGaleria(event: WheelEvent): void {
-    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-      event.preventDefault();
-      window.scrollBy({ top: event.deltaY, left: 0 });
-    }
-  }
-
-  private iniciarAutoplayGaleria(cantidad: number): void {
-    if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-    this.autoplayIntervalId = setInterval(() => {
-      this.indiceGaleriaActual = (this.indiceGaleriaActual + 1) % cantidad;
-      this.desplazarCarouselA(this.indiceGaleriaActual);
-    }, 4000);
-  }
-
-  /**
-   * `scrollIntoView` mueve cualquier ancestro con overflow que haga falta para mostrar el
-   * elemento, incluida la página entera si el carrusel no está totalmente visible verticalmente
-   * — eso generaba saltos de scroll vertical no deseados cada vez que rotaba el autoplay.
-   * Mover el `scrollLeft` del carrusel directamente evita tocar el scroll de la página.
-   */
-  private desplazarCarouselA(index: number): void {
-    const carousel = document.getElementById('galeria-carousel');
-    if (!carousel) return;
-    carousel.scrollTo({ left: index * carousel.clientWidth, behavior: 'smooth' });
-  }
-
-  private detenerAutoplayGaleria(): void {
-    if (this.autoplayIntervalId) {
-      clearInterval(this.autoplayIntervalId);
-      this.autoplayIntervalId = null;
-    }
+  teclaFoto(evento: KeyboardEvent): void {
+    if (evento.key === 'ArrowLeft') this.moverFoto(-1);
+    if (evento.key === 'ArrowRight') this.moverFoto(1);
   }
 }
