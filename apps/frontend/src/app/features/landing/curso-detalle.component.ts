@@ -4,72 +4,64 @@ import { BrandingService } from '../../core/services/branding.service';
 import { CursosService } from '../../shared/services/cursos.service';
 import { Curso } from '../../shared/models/curso.model';
 import { IconComponent } from '../../shared/ui/icon.component';
-import { BrandMarkComponent } from '../../shared/ui/brand-mark.component';
+import { WebHeaderComponent } from '../../shared/ui/web/web-header.component';
+import { WebFooterComponent } from '../../shared/ui/web/web-footer.component';
 import { FechaArPipe } from '../../shared/pipes/fecha-ar.pipe';
 import { PesosPipe } from '../../shared/pipes/pesos.pipe';
 import { whatsappLinkConMensaje } from '../../shared/utils/whatsapp.util';
-import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
 
 /** Detalle público de un curso. Tiene su propio link, así se puede compartir. */
 @Component({
   selector: 'app-curso-detalle',
   standalone: true,
-  imports: [RouterLink, IconComponent, BrandMarkComponent, PesosPipe],
+  imports: [RouterLink, IconComponent, PesosPipe, WebHeaderComponent, WebFooterComponent],
   template: `
     <div class="min-h-screen bg-base-100 text-base-content">
-      <header class="navbar sticky top-0 z-40 bg-neutral px-4 text-neutral-content sm:px-6">
-        <div class="navbar-start min-w-0 gap-3">
-          <a routerLink="/" class="flex min-w-0 items-center gap-3">
-            <app-brand-mark [hero]="true" barHeight="h-8" nameClass="hidden truncate sm:inline" />
-          </a>
-        </div>
-        <div class="navbar-end shrink-0 gap-2 sm:gap-4">
-          <a routerLink="/reservar" class="btn btn-primary btn-sm gap-2">
-            <app-icon name="calendar" [size]="16" />
-            Reservar
-          </a>
-        </div>
-      </header>
+      <app-web-header />
 
-      <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <a routerLink="/cursos-info" class="btn btn-ghost btn-sm -ml-3 mb-4 gap-2">
-          <app-icon name="arrow-left" [size]="16" />
-          Todos los cursos
-        </a>
+      <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
+        <nav class="mb-8 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-base-content/50" aria-label="Ubicación en la web">
+          <a routerLink="/" class="hover:text-base-content">Inicio</a>
+          <span>/</span>
+          <a routerLink="/cursos-info" class="hover:text-base-content">Cursos</a>
+          @if (curso(); as c) {
+            <span>/</span>
+            <span class="text-base-content">{{ c.nombre }}</span>
+          }
+        </nav>
 
         @if (cargando()) {
-          <div class="flex items-center justify-center gap-2 py-16">
+          <div class="flex items-center justify-center gap-2 py-24">
             <app-icon name="loader" [size]="20" className="animate-spin" />
             <span class="text-base-content/70">Cargando...</span>
           </div>
         } @else if (curso(); as c) {
-          <div class="grid gap-8 lg:gap-12" [class.lg:grid-cols-[minmax(0,26rem)_1fr]]="c.urlImagen">
+          <div class="grid gap-10 lg:gap-16" [class.lg:grid-cols-[minmax(0,28rem)_1fr]]="c.urlImagen">
             @if (c.urlImagen) {
               <div>
-                <button type="button" class="block w-full cursor-zoom-in overflow-hidden rounded-2xl lg:sticky lg:top-24" (click)="ampliar()" [attr.aria-label]="'Ampliar la imagen de ' + c.nombre">
+                <button type="button" class="group relative block w-full cursor-zoom-in overflow-hidden bg-base-200 lg:sticky lg:top-28" (click)="ampliar()" [attr.aria-label]="'Ampliar la imagen de ' + c.nombre">
                   <img [src]="c.urlImagen" [alt]="c.nombre" class="mx-auto max-h-[80vh] w-full object-contain" />
+                  <span class="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center bg-base-100/80 backdrop-blur-sm">
+                    <app-icon name="search" [size]="18" />
+                  </span>
                 </button>
               </div>
             }
 
-            <div class="min-w-0 space-y-8">
-              <div>
-                <h1 class="font-display text-3xl font-semibold sm:text-4xl">{{ c.nombre }}</h1>
-                @if (c.subtitulo) {
-                  <p class="mt-2 text-lg font-medium text-primary">{{ c.subtitulo }}</p>
-                }
-                @if (c.descripcion) {
-                  <p class="mt-4 max-w-prose whitespace-pre-line text-base-content/80">{{ c.descripcion }}</p>
-                }
-              </div>
+            <div class="min-w-0">
+              <p class="web-etiqueta">{{ c.subtitulo || 'Curso' }}</p>
+              <h1 class="mt-4 text-5xl sm:text-6xl lg:text-7xl">{{ c.nombre }}</h1>
+              @if (c.descripcion) {
+                <p class="mt-6 max-w-prose whitespace-pre-line text-base-content/75 sm:text-lg">{{ c.descripcion }}</p>
+              }
 
-              <div class="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl bg-base-200 p-5">
+              <div class="mt-10 flex flex-wrap items-center gap-x-8 gap-y-5 border-y border-base-content/10 py-6">
                 <div class="mr-auto">
-                  <p class="text-sm text-base-content/60">Precio</p>
-                  <p class="font-display text-3xl font-semibold tabular-nums text-primary">{{ c.precio | pesos }}</p>
+                  <p class="text-[11px] uppercase tracking-[0.2em] text-base-content/50">Precio</p>
+                  <p class="text-4xl font-semibold tabular-nums text-primary">{{ c.precio | pesos }}</p>
                 </div>
                 @if (whatsappHref(); as href) {
-                  <a [href]="href" target="_blank" rel="noopener" class="btn btn-primary w-full gap-2 sm:w-auto">
+                  <a [href]="href" target="_blank" rel="noopener" class="btn btn-primary btn-lg w-full sm:w-auto">
                     <app-icon name="whatsapp" [size]="18" />
                     Consultar por este curso
                   </a>
@@ -77,13 +69,13 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
               </div>
 
               @if (datos().length) {
-                <dl class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                <dl class="mt-10 grid border-l border-t border-base-content/10 sm:grid-cols-2">
                   @for (d of datos(); track d.titulo) {
-                    <div class="flex items-start gap-3">
+                    <div class="flex items-start gap-3 border-b border-r border-base-content/10 p-5">
                       <app-icon [name]="d.icono" [size]="20" className="mt-0.5 shrink-0 text-primary" />
                       <div class="min-w-0">
-                        <dt class="text-sm text-base-content/60">{{ d.titulo }}</dt>
-                        <dd class="font-medium">{{ d.valor }}</dd>
+                        <dt class="text-[11px] font-semibold uppercase tracking-[0.2em] text-base-content/50">{{ d.titulo }}</dt>
+                        <dd class="mt-1 font-medium">{{ d.valor }}</dd>
                       </div>
                     </div>
                   }
@@ -91,53 +83,50 @@ import { POWERED_BY_NAME } from '../../shared/constants/branding.constant';
               }
 
               @if (c.requisitoImportante) {
-                <div class="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4">
+                <div class="mt-10 flex items-start gap-3 border-l-4 border-warning bg-warning/10 p-5">
                   <app-icon name="alert-circle" [size]="20" className="mt-0.5 shrink-0 text-warning" />
                   <div>
-                    <p class="font-semibold">Importante</p>
-                    <p class="whitespace-pre-line text-base-content/80">{{ c.requisitoImportante }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.2em]">Importante</p>
+                    <p class="mt-1 whitespace-pre-line text-base-content/80">{{ c.requisitoImportante }}</p>
                   </div>
                 </div>
               }
 
               @if (c.temario?.length) {
-                <section>
-                  <h2 class="font-display text-xl font-semibold">Qué vas a aprender</h2>
-                  <ul class="mt-4 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
-                    @for (item of c.temario; track $index) {
-                      <li class="flex items-start gap-2">
-                        <app-icon name="check-circle" [size]="18" className="mt-0.5 shrink-0 text-primary" />
+                <section class="mt-14">
+                  <h2 class="text-4xl">Qué vas a aprender</h2>
+                  <ol class="mt-6 grid gap-x-8 sm:grid-cols-2">
+                    @for (item of c.temario; track $index; let i = $index) {
+                      <li class="flex items-baseline gap-4 border-b border-base-content/10 py-3">
+                        <span class="text-xs font-semibold tabular-nums text-primary">{{ (i + 1).toString().padStart(2, '0') }}</span>
                         <span>{{ item }}</span>
                       </li>
                     }
-                  </ul>
+                  </ol>
                 </section>
               }
             </div>
           </div>
 
           <dialog #imagenModal class="modal" [attr.aria-label]="'Imagen de ' + c.nombre">
-            <div class="modal-box max-h-none w-auto max-w-[95vw] overflow-visible bg-transparent p-0 shadow-none">
-              <img [src]="c.urlImagen" [alt]="c.nombre" class="max-h-[90vh] w-auto max-w-full rounded-lg" />
+            <div class="modal-box max-h-none w-auto max-w-[95vw] overflow-visible rounded-none bg-transparent p-0 shadow-none">
+              <img [src]="c.urlImagen" [alt]="c.nombre" class="max-h-[90vh] w-auto max-w-full" />
               <form method="dialog">
-                <button class="btn btn-circle btn-sm absolute right-2 top-2" aria-label="Cerrar">✕</button>
+                <button class="btn btn-circle btn-sm absolute right-2 top-2 border-none bg-black/60 text-white hover:bg-black" aria-label="Cerrar">✕</button>
               </form>
             </div>
-            <form method="dialog" class="modal-backdrop"><button>Cerrar</button></form>
+            <form method="dialog" class="modal-backdrop bg-black/90"><button>Cerrar</button></form>
           </dialog>
         } @else {
-          <div class="py-16 text-center">
-            <p class="text-lg font-medium">Este curso no está disponible</p>
-            <p class="mt-1 text-base-content/60">Puede que haya terminado o que el link esté mal escrito.</p>
-            <a routerLink="/cursos-info" class="btn btn-primary mt-6">Ver los cursos disponibles</a>
+          <div class="py-24 text-center">
+            <h1 class="text-5xl">Este curso no está disponible</h1>
+            <p class="mt-3 text-base-content/60">Puede que haya terminado o que el link esté mal escrito.</p>
+            <a routerLink="/cursos-info" class="btn btn-primary mt-8 px-8">Ver los cursos disponibles</a>
           </div>
         }
       </main>
 
-      <footer class="border-t border-base-300 py-8 text-center text-sm text-base-content/60">
-        <p>© {{ currentYear }} {{ branding().nombre }}</p>
-        <p class="mt-1 text-xs">Powered by {{ poweredBy }}</p>
-      </footer>
+      <app-web-footer />
     </div>
   `,
 })
@@ -151,8 +140,6 @@ export class CursoDetalleComponent implements OnInit {
   /** null = no existe o ya no está vigente. */
   curso = signal<Curso | null>(null);
   cargando = signal(true);
-  currentYear = new Date().getFullYear();
-  protected readonly poweredBy = POWERED_BY_NAME;
 
   /** Solo los datos cargados, en el orden en que se suelen preguntar. */
   datos = computed(() => {
@@ -175,8 +162,6 @@ export class CursoDetalleComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    // Se llega desde el listado, que puede estar scrolleado.
-    window.scrollTo(0, 0);
     this.cursosService.findOne(Number(this.route.snapshot.paramMap.get('id'))).subscribe({
       next: (curso) => {
         this.curso.set(curso.vigente ? curso : null);

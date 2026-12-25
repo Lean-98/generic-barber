@@ -38,3 +38,9 @@ export function textoBeneficioCumple(
       : `para reservar durante ${config.cumpleDiasValidez} ${config.cumpleDiasValidez === 1 ? 'día' : 'días'}`;
   return `${pct} de descuento ${vale}. Te mandamos tu código personal por mail ${cuando}: dejanos tu cumpleaños al reservar.`;
 }
+
+/** "Authentic Club" a partir del nombre cargado en Marca; "Club" si está vacío. */
+export function nombreClub(clubNombre: string | null | undefined): string {
+  const nombre = clubNombre?.trim();
+  return nombre ? `${nombre} Club` : 'Club';
+}

@@ -62,6 +62,8 @@ export class BrandingService {
   private readonly configuracionService = inject(ConfiguracionService);
 
   branding = signal<ConfiguracionNegocio>(DEFAULT_BRANDING);
+  /** true cuando ya llegó la respuesta (o falló): evita mostrar "no hay contenido" antes de tiempo. */
+  cargado = signal(false);
 
   constructor() {
     this.refresh();
@@ -71,8 +73,14 @@ export class BrandingService {
 
   refresh(): void {
     this.configuracionService.getBranding().subscribe({
-      next: (data) => this.branding.set(data),
-      error: () => this.branding.set(DEFAULT_BRANDING),
+      next: (data) => {
+        this.branding.set(data);
+        this.cargado.set(true);
+      },
+      error: () => {
+        this.branding.set(DEFAULT_BRANDING);
+        this.cargado.set(true);
+      },
     });
   }
 

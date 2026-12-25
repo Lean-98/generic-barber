@@ -47,3 +47,71 @@
     );
   }
 }
+
+/* ------------------------------------------------------------------
+   Web pública (temas "urbano" y "urbano-dia")
+   Títulos condensados en mayúsculas, botones en mayúscula y esquinas
+   casi rectas. Se aplica también a /reservar sin tocar su armado.
+   ------------------------------------------------------------------ */
+[data-theme^='urbano'] {
+  h1, h2, h3, .font-display {
+    font-family: theme('fontFamily.urbana');
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    line-height: 0.95;
+  }
+
+  .card-title {
+    font-size: 1.75rem;
+  }
+
+  .btn {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+}
+
+@layer components {
+  /* Etiqueta chica arriba de cada título: "01 — Servicios". */
+  .web-etiqueta {
+    @apply flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-primary;
+  }
+  .web-etiqueta::before {
+    content: '';
+    @apply h-px w-8 bg-primary;
+  }
+  .web-etiqueta-centro {
+    @apply justify-center;
+  }
+  .web-etiqueta-centro::after {
+    content: '';
+    @apply h-px w-8 bg-primary;
+  }
+
+  /* Franja que se desplaza con los servicios. */
+  .web-marquesina {
+    animation: web-marquesina 40s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .web-marquesina {
+      animation: none;
+    }
+  }
+
+  /* Puntos entre el nombre de un servicio y su precio, como en una lista de precios. */
+  .web-puntos {
+    @apply mx-3 min-w-6 flex-1 translate-y-[-0.3em] border-b border-dotted border-base-content/25;
+  }
+}
+
+@keyframes web-marquesina {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}

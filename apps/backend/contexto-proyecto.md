@@ -60,7 +60,7 @@ apps/frontend/src/app/
 ### Páginas
 | Página | Ruta | Descripción |
 |--------|------|-------------|
-| Landing y secciones | `/`, `/tienda`, `/cursos-info`, `/cursos-info/:id`, `/nosotros`, `/club` | Sitio público configurable |
+| Landing y secciones | `/`, `/tienda`, `/tienda/:id`, `/cursos-info`, `/cursos-info/:id`, `/nosotros`, `/club` | Sitio público configurable. Tema propio (`urbano` oscuro por defecto / `urbano-dia`), elegido aparte del panel; las rutas con `data: { web: true }` lo usan (también `/reservar`). Menú, pie y tarjetas compartidos en `shared/ui/web/` |
 | Reservar | `/reservar` | Reserva online: servicios, fecha, horario disponible y datos (forma de pago preferida obligatoria) |
 | Cancelar turno | `/cancelar-turno?token=…` | El cliente cancela desde el link del mail |
 | Login | `/login`, `/forgot-password`, `/reset-password` | Acceso con 2FA por mail |

@@ -173,7 +173,7 @@ import { textoBeneficioCumple } from '../../shared/utils/fidelizacion.util';
               <div class="form-control">
                 <label class="label"><span class="label-text">URL de imagen de portada</span></label>
                 <input type="text" class="input input-bordered w-full" [(ngModel)]="heroImageUrl" name="heroImageUrl" placeholder="https://res.cloudinary.com/.../portada.jpg" />
-                <label class="label"><span class="label-text-alt whitespace-normal text-base-content/60">Horizontal, 1920 × 640 px. Se ve entera en la página principal; en el celular se achica, así que si lleva texto, que sea grande y deje libre la esquina de arriba a la derecha (ahí va el botón "Ver fotos").</span></label>
+                <label class="label"><span class="label-text-alt whitespace-normal text-base-content/60">Foto horizontal sin texto, 1920 × 1080 px. Ocupa toda la pantalla con el nombre del local encima y un oscurecido, y los costados se recortan según el tamaño de la pantalla: dejá lo importante en el centro.</span></label>
                 <label class="label"><span class="label-text-alt text-base-content/60">Dejar vacío para usar un fondo con tus colores de marca.</span></label>
               </div>
               <div class="form-control">
